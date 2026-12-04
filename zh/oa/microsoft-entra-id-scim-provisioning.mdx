@@ -1,0 +1,384 @@
+---
+title: "为 DingTalk 配置 Microsoft Entra ID 用户预配"
+sidebarTitle: "Microsoft Entra ID 用户预配（SCIM）"
+description: "配置并测试从 Microsoft Entra ID 到 DingTalk 的 SCIM 用户预配，自动创建、更新和停用员工账号。"
+---
+
+## 1. 概述
+
+通过 SCIM，可以将 Microsoft Entra ID 中的用户自动创建、更新到 DingTalk，并管理其账号状态。本文将这类账号生命周期同步称为"预配（Provisioning）"。
+
+同步方向为 **Microsoft Entra ID → DingTalk Global**。请以 Entra 作为同步字段的数据来源；DingTalk 中的修改不会回写到 Entra，也可能被后续预配更新覆盖。
+
+本集成支持 **Users**，暂不支持 Group 和部门同步。新员工默认加入企业根部门。您可以在 DingTalk 中管理员工部门，后续资料同步不会改变部门归属。
+
+<Note>
+单点登录（SSO）需要单独配置。邀请员工使用账号前，请与 DingTalk 管理员确认登录方式。
+</Note>
+
+## 2. 开始前的准备
+
+您需要准备：
+
+- 有权配置企业应用预配的 Microsoft Entra 管理员账号，例如 **Application Administrator**，以及所使用预配功能需要的许可证。
+- DingTalk 企业及其应用配置的管理权限。
+- 符合 SCIM 接入和企业账号创建条件的 DingTalk Global 企业，以及可用的账号容量。如需确认接入条件，请联系 DingTalk 支持团队。
+- 符合企业 DingTalk 登录名规则的用户主体名称（UPN）。
+- 一个测试用户，用于在分配更多用户前验证配置。
+
+<Warning>
+如果用户已存在于 DingTalk，请先确认账号匹配关系，再启动预配。本文使用 Entra Object ID 匹配 DingTalk 员工 UserID。按此配置，UserID 不同的现有账号不会被自动关联。请联系 DingTalk 支持团队规划账号对应关系。
+</Warning>
+
+## 3. 准备 DingTalk 应用
+
+<Steps>
+
+<Step title="打开企业应用">
+
+登录 <a href="https://open-dev.dingtalk.io/" target="_blank" rel="noopener noreferrer">DingTalk 开发者平台</a>。
+
+选择目标企业，创建或打开其企业应用。
+
+</Step>
+
+<Step title="获取应用凭证">
+
+获取应用的 **Client ID / AppKey** 和 **Client Secret / AppSecret**，第 5 节将在 Entra 中填写这些信息。
+
+</Step>
+
+<Step title="授予通讯录权限">
+
+在权限管理中，将通讯录权限范围设置为 **全部员工（All employees）**。
+
+开通下表中的三个权限点。
+
+| 所需能力 | 权限点 code |
+|------------|--------------|
+| 读取用户信息 | `qyapi_get_member` |
+| 创建、更新和移除员工 | `qyapi_manage_addresslist` |
+| 查询账号状态以及启用、停用账号 | `Contact.OrgAccountSecurity.ReadWrite` |
+
+</Step>
+
+</Steps>
+
+读取用户时也需要 `Contact.OrgAccountSecurity.ReadWrite`，用于查询并返回账号的 active 状态。
+
+DingTalk 应用的 **全部员工** 权限范围用于授权访问通讯录。具体同步哪些 Entra 用户，将在第 6 节单独设置。
+
+<Warning>
+请妥善保管 Client Secret，不要将其包含在截图或支持请求中。
+</Warning>
+
+## 4. 创建 Microsoft Entra 企业应用
+
+在 <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Entra 管理中心</a> 中：
+
+<Steps>
+
+<Step title="创建自定义应用">
+
+打开 **Entra ID → Enterprise applications → New application**。
+
+选择 **Create your own application**。
+
+将应用命名为 **DingTalk SCIM**。
+
+</Step>
+
+<Step title="选择非应用库应用">
+
+选择 **Integrate any other application you don't find in the gallery (Non-gallery)**。
+
+创建并打开应用，继续配置。
+
+</Step>
+
+</Steps>
+
+本文后续步骤使用刚创建的非应用库应用。
+
+## 5. 连接 Entra 与 DingTalk
+
+<Steps>
+
+<Step title="填写连接参数">
+
+打开 **Provisioning → New configuration**，填写：
+
+| 字段 | 填写值 |
+|------|---------|
+| Authentication method | **OAuth2 client credentials grant** |
+| Tenant URL | `https://api.dingtalk.io/scim/v2` |
+| OAuth token endpoint | `https://api.dingtalk.io/scim/oauth2/token` |
+| Client identifier | DingTalk 应用的 **Client ID / AppKey** |
+| Client secret | DingTalk 应用的 **Client Secret / AppSecret** |
+| How credentials are sent | **Header** |
+| Scope | 留空 |
+
+</Step>
+
+<Step title="测试并保存连接">
+
+如果页面提供 **Test Connection**，先测试连接，再点击 **Create** 或 **Save**。Entra 会自动获取和更新 access token，无需手动复制 token。参考微软的<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups#oauth-20-client-credentials-grant-flow" target="_blank" rel="noopener noreferrer">客户端凭证配置指南</a>。
+
+如果旧版页面提示切换到新版管理员凭证配置界面，请点击该链接完成连接配置。随着微软更新界面，部分选项名称可能有所不同。
+
+</Step>
+
+</Steps>
+
+## 6. 分配需要同步的用户和组
+
+请在 **Enterprise applications → DingTalk SCIM → Users and groups（用户和组）** 中管理应用分配。
+
+<Steps>
+
+<Step title="设置预配范围">
+
+在预配范围设置中选择 **Sync only assigned users and groups（仅同步分配的用户和组）**，保持 User 同步开启，并关闭 Group 同步。
+
+</Step>
+
+<Step title="分配测试用户或安全组">
+
+打开应用的 **Users and groups** 页面，点击 **Add user/group（添加用户/组）**。
+
+选择测试用户，或包含测试用户的安全组。确认选择；如提示选择应用角色，请选择相应角色，最后点击 **Assign（分配）** 完成操作。
+
+确认用户或组已出现在应用分配列表中。
+
+</Step>
+
+<Step title="检查范围筛选器">
+
+如无额外限制，基于属性的 **Scoping filters（范围筛选器）** 可留空。配置筛选条件后，用户还需满足这些条件。
+
+旧版界面中，在 **Mappings → Provision Microsoft Entra ID Groups → Enabled = No** 关闭 Group 预配并保存。新版界面将此设置放在 <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes#editing-group-attribute-mappings" target="_blank" rel="noopener noreferrer">Scoping filters</a> 中。
+
+</Step>
+
+</Steps>
+
+### 通过组选择用户
+
+组分配需要 **Microsoft Entra ID P1 或 P2**。请使用启用了安全属性的组。仅包含组的直接用户成员，不会自动包含嵌套子组的成员。关闭 Group 预配后，仍可通过组选择要同步的用户；组本身不会被创建为 DingTalk 部门或聊天群。
+
+<Warning>
+成员变更会在后续预配周期中处理。移出组后，如果没有其他分配使用户继续处于同步范围内，可能根据预配配置触发账号停用。如果用户仍被直接分配给应用，退出该组不会取消其直接分配。参考微软的<a href="https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal" target="_blank" rel="noopener noreferrer">应用分配指南</a>和<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">预配范围说明</a>。
+</Warning>
+
+动态成员安全组也可以用于选择用户。请先等待 Entra 完成规则计算，确认用户已经出现在该组的成员列表中，再验证预配；动态组不会使嵌套组自动展开。参见微软的<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">预配范围说明</a>。
+
+### 从本地 Active Directory 同步的用户
+
+本集成已验证：通过 **Cloud Sync** 同步到 Entra 的用户可以执行 SCIM 按需创建。请先确认用户已出现在 Entra 中，再通过应用的 **Users and groups** 页面分配该用户或其所在组。
+
+部分门户界面在 **Scoping filters** 向导内提供另一个人员选择器。如果该选择器显示 **Directory synced objects are not allowed（不允许使用目录同步对象）**，或只有 **Users** 标签，请改用上述应用分配入口。该选择器的提示不代表 SCIM 不支持 AD 同步用户。
+
+## 7. 配置 User 属性映射
+
+打开 **Attribute mapping → Users**，配置以下映射，并移除其他默认映射。
+
+| Entra 源属性 | SCIM 目标属性 | 映射类型 | Match objects using this attribute | Apply this mapping |
+|---------------|-----------------|------------|----------------------------------|------------------|
+| `objectId` | `externalId` | Direct | **Yes；Matching precedence 为 1** | Always |
+| `userPrincipalName` | `userName` | Direct | 否 | Always |
+| `displayName` | `displayName` | Direct | 否 | Always |
+| `mail` | `emails[type eq "work"].value` | Direct；可选 | 否 | Always |
+| `jobTitle` | `title` | Direct；可选 | 否 | Always |
+| 下方生命周期表达式 | `active` | Expression | 否 | Always |
+
+active 使用以下生命周期表达式：
+
+```text
+Switch([IsSoftDeleted], , "False", "True", "True", "False")
+```
+
+此映射通过 Entra 的预配生命周期控制 DingTalk 账号启用状态。正式推广前，请验证企业所需的账号停用和重新启用场景。如果还需要将 Entra **Block sign-in（阻止登录）** 的变更同步为 DingTalk 账号停用，请单独验证该行为，不要假设此表达式已经实现。
+
+### UPN 是否必须相同
+
+本地 AD 的 UPN 与同步后 Entra 的 UPN 不必完全相同。本指南使用 **Entra 中实际的 userPrincipalName** 设置 DingTalk 登录名，并用 objectId 识别同一员工。请先核对 Entra 用户详情中的 UPN；如果 Entra 显示的是租户的 onmicrosoft.com 后缀，该值将按映射发送给 DingTalk。是否允许该登录名由 DingTalk 企业策略决定。
+
+### 映射说明
+
+- **身份匹配**：objectId → externalId 用于识别员工，并写入 DingTalk 员工 UserID，而非员工工号。创建后不可修改。请使用 objectId，不要使用 mailNickname。
+- **登录名**：userPrincipalName → userName 设置 DingTalk 登录名，以小写保存，允许在符合企业登录名规则的前提下更新。
+- **姓名和职位**：displayName 更新员工姓名，title 更新职位。
+- **邮箱**：工作邮箱映射更新员工的联系邮箱，不会创建或修改企业邮箱，也不代表已开通邮箱登录。联系邮箱可以与登录名不同；邮箱登录或 SSO 请单独配置并验证。仅支持一个工作邮箱。如果编辑器提供独立的 `emails[type eq "work"].type` 映射，将其设为常量 work。
+- **资源 ID**：无需添加 id 映射，该值由 DingTalk 自动提供。
+
+移除不支持的映射，包括结构化姓名字段（name.givenName、name.familyName、name.formatted）、部门、主管、员工工号、电话号码、地址及密码。不支持的业务属性会被拒绝，通常返回 HTTP 400；不要把"已发送该字段"理解为"该字段已同步"。
+
+如果添加映射时无法选择 externalId，请找到已有的、目标属性为 externalId 的行并编辑。用户已经预配后，变更身份映射前应先核对现有账号匹配关系。
+
+## 8. 测试预配
+
+<Steps>
+
+<Step title="为一个测试用户执行预配">
+
+打开 **Provision on demand**，选择已分配的测试用户。
+
+执行预配，确认最后的预配动作成功。
+
+在 DingTalk 中核对员工姓名、登录名、UserID、账号状态及根部门归属。
+
+</Step>
+
+<Step title="验证同一员工的资料更新">
+
+在用户的源目录中修改显示名称或职位，待变更出现在 Entra 后再次执行预配。AD 管理的用户应在 AD 中修改，并等待 AD 到 Entra 的同步完成。确认更新的是同一个 DingTalk 员工。
+
+</Step>
+
+<Step title="测试账号停用与重新启用">
+
+扩大分配范围前，使用可清理的测试账号验证所需的取消预配和重新启用场景。
+
+</Step>
+
+</Steps>
+
+本集成关闭 Group 预配，按需测试请选择具体用户。企业应用中分配组，是为了选择其用户成员，不等于通过 SCIM 创建组。
+
+SCIM 不负责发送密码。请验证测试用户能通过企业选定的登录方式登录。
+
+## 9. 启动自动预配
+
+测试成功后：
+
+<Steps>
+
+<Step title="启动预配服务">
+
+返回预配的 **Overview** 页面。
+
+点击 **Start provisioning**。旧版界面中，将 **Provisioning Status** 设为 **On** 并保存。
+
+</Step>
+
+<Step title="检查首次同步并扩大分配范围">
+
+查看 **Provisioning logs**，确认首次同步周期成功完成。
+
+通过 **Users and groups** 分配其他需要同步的用户或安全组。
+
+</Step>
+
+</Steps>
+
+按需预配不会自动启动周期同步。启动后，由 Entra 执行首次和增量同步。增量周期通常约为 40 分钟，因此变更不会立即同步。参考微软的<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/configure-automatic-user-provisioning-portal" target="_blank" rel="noopener noreferrer">自动预配指南</a>。
+
+### 验证周期自动同步
+
+使用测试账号，在源目录中修改 **displayName（显示名称）**。对于 AD 管理的用户，先确认新值已同步到 Entra，再查看 DingTalk 员工姓名和预配日志。验证过程中让两段同步作业自动运行，不使用按需预配或重启按钮。修改 AD 对象名称（CN）与修改显示名称不是同一操作。
+
+验证组分配时，请使用一个属于已分配组的直接成员、且没有单独分配给应用的测试用户。检查加入组后能否创建账号，以及移出组后账号状态是否按预期变化。
+
+**Restart provisioning（重启预配）** 会请求新的初始周期，按已配置范围重新评估对象，保留已有源账号与目标账号的关联。它不是单用户测试，也不保证立即执行。若概述尚未出现新周期信息，请先查看 **Provisioning logs**，不要反复重启。参考微软的<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#provisioning-cycles-initial-and-incremental" target="_blank" rel="noopener noreferrer">预配周期说明</a>。
+
+在预配设置中配置失败通知邮箱，并根据已分配人数设置适当的意外删除保护阈值。
+
+## 10. 常见问题
+
+打开 **Provisioning logs**，选择失败事件，查看 **Troubleshooting & Recommendations**。
+
+<AccordionGroup>
+
+<Accordion title="连接返回 invalid_client 或 HTTP 401">
+
+核对 DingTalk 应用的 Client ID、Client Secret，以及第 5 节的连接配置。
+
+</Accordion>
+
+<Accordion title="HTTP 403">
+
+检查第 3 节要求的全部权限及全部员工权限范围。如仍失败，请联系 DingTalk 支持团队确认企业接入条件。
+
+</Accordion>
+
+<Accordion title="externalId 为灰色">
+
+编辑现有的、目标属性已经是 externalId 的映射。
+
+</Accordion>
+
+<Accordion title="HTTP 400：不支持的属性">
+
+对照第 7 节检查映射，移除不支持的字段。
+
+</Accordion>
+
+<Accordion title="HTTP 400：登录名不合法">
+
+请 DingTalk 管理员确认企业登录名策略是否允许该用户的 UPN。
+
+</Accordion>
+
+<Accordion title="HTTP 409：用户已存在">
+
+检查是否已有相同 UserID 或登录名的员工。重试前先核对账号匹配关系。
+
+</Accordion>
+
+<Accordion title="账号容量或成员数超限">
+
+请 DingTalk 管理员检查当前可用的企业账号容量及已使用数量；购买数量与实际生效容量需核对。
+
+</Accordion>
+
+<Accordion title="HTTP 429">
+
+可能是限流或同一企业有其他预配写入正在执行。等待 Entra 后续重试，避免同时反复启动多个手动任务。
+
+</Accordion>
+
+<Accordion title="HTTP 503 / Service Temporarily Unavailable">
+
+既可能是服务故障，也可能是下游业务拒绝（例如账号容量不足）。持续失败时请联系支持团队确认原因；不要只靠反复重启预配处理。
+
+</Accordion>
+
+<Accordion title="用户被跳过，提示 NotEffectivelyEntitled">
+
+检查应用的 Users and groups 中是否已完成分配，或是否属于已分配组的直接成员。即使属性范围检查通过，也仍需满足应用分配条件。
+
+</Accordion>
+
+<Accordion title="员工姓名仍显示测试名称">
+
+检查 Entra 的 displayName 及映射；在源目录更新姓名并等待预配。仅修改 AD 的 CN 不一定更新 displayName。
+
+</Accordion>
+
+<Accordion title="按需测试成功，但变更没有自动同步">
+
+确认已启动预配、用户已分配且在范围内，并检查最新同步周期是否完成。
+
+</Accordion>
+
+<Accordion title="范围向导中 AD 同步用户不可选，或没有 Groups 标签">
+
+改用 **Enterprise applications → DingTalk SCIM → Users and groups → Add user/group**。组分配还需检查 P1/P2 许可证。
+
+</Accordion>
+
+<Accordion title="Group 预配失败">
+
+按第 6 节关闭 Group 同步。
+
+</Accordion>
+
+<Accordion title="Discover identities 失败">
+
+本集成暂不支持全量通讯录发现，请使用本文介绍的按应用分配用户的预配流程。
+
+</Accordion>
+
+</AccordionGroup>
+
+联系支持团队时，请提供失败时间及其时区、受影响用户的 UPN、错误码和错误详情。不要提供 Client Secret 或 access token。创建请求超时后，手动重试前请先确认员工是否已经存在。

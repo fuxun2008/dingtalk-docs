@@ -1,0 +1,384 @@
+---
+title: "Configure Microsoft Entra ID User Provisioning for DingTalk"
+sidebarTitle: "Microsoft Entra ID provisioning (SCIM)"
+description: "Configure and test SCIM provisioning from Microsoft Entra ID to create, update, and deactivate DingTalk user accounts."
+---
+
+## 1. Overview
+
+Use SCIM to automatically create and update DingTalk users from Microsoft Entra ID and manage their account status. This type of account lifecycle synchronization is referred to as "provisioning."
+
+Synchronization is one-way: **Microsoft Entra ID → DingTalk Global**. Treat Entra as the source for synchronized attributes; changes in DingTalk are not written back to Entra and may be overwritten by later provisioning updates.
+
+This integration supports **Users**. Group and department synchronization are not supported. New employees are added to the organization's root department. You can manage their departments in DingTalk; subsequent profile synchronization leaves department membership unchanged.
+
+<Note>
+Single sign-on (SSO) is configured separately. Before inviting employees to use their accounts, confirm the login method with your DingTalk administrator.
+</Note>
+
+## 2. Before you begin
+
+You need:
+
+- A Microsoft Entra administrator account with permission to configure enterprise application provisioning, such as **Application Administrator**, and the licenses required for the provisioning features you use.
+- Administrator access to your DingTalk organization and its application configuration.
+- A DingTalk Global organization eligible for SCIM and enterprise account creation, with available account capacity. Contact DingTalk support if you need help confirming eligibility.
+- User principal names (UPNs) that comply with your organization's DingTalk login ID policy.
+- One test user to validate the configuration before assigning more users.
+
+<Warning>
+If the users already exist in DingTalk, confirm account matching before starting provisioning. This guide matches the Entra Object ID to the DingTalk employee UserID. An existing account with a different UserID will not be linked automatically by this configuration. Contact DingTalk support to plan the account mapping.
+</Warning>
+
+## 3. Prepare the DingTalk application
+
+<Steps>
+
+<Step title="Open the enterprise application">
+
+Sign in to the <a href="https://open-dev.dingtalk.io/" target="_blank" rel="noopener noreferrer">DingTalk Developer Platform</a>.
+
+Select the target organization and create or open its enterprise application.
+
+</Step>
+
+<Step title="Obtain the application credentials">
+
+Obtain the application's **Client ID / AppKey** and **Client Secret / AppSecret**. You will enter these in Entra in Section 5.
+
+</Step>
+
+<Step title="Grant address book access">
+
+In permission management, set the address book permission scope to **All employees**.
+
+Grant all three permissions listed below.
+
+| Required capability | Permission code |
+|-------------------|---------------|
+| Read user information | `qyapi_get_member` |
+| Create, update, and remove employees | `qyapi_manage_addresslist` |
+| Read account status and enable/disable accounts | `Contact.OrgAccountSecurity.ReadWrite` |
+
+</Step>
+
+</Steps>
+
+Reading users also requires `Contact.OrgAccountSecurity.ReadWrite` to retrieve and return each account's active status.
+
+The DingTalk application's **All employees** permission scope allows access to the address book. You choose which Entra users to synchronize separately in Section 6.
+
+<Warning>
+Store the Client Secret securely. Do not include it in screenshots or support requests.
+</Warning>
+
+## 4. Create the Microsoft Entra enterprise application
+
+In the <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Entra admin center</a>:
+
+<Steps>
+
+<Step title="Create a custom application">
+
+Open **Entra ID → Enterprise applications → New application**.
+
+Select **Create your own application**.
+
+Enter **DingTalk SCIM** as the application name.
+
+</Step>
+
+<Step title="Choose the non-gallery option">
+
+Select **Integrate any other application you don't find in the gallery (Non-gallery)**.
+
+Create the application and open it to continue.
+
+</Step>
+
+</Steps>
+
+Use the new non-gallery application for the configuration described in this guide.
+
+## 5. Connect Entra to DingTalk
+
+<Steps>
+
+<Step title="Enter the connection details">
+
+Open **Provisioning → New configuration** and enter:
+
+| Field | Value |
+|-----|-----|
+| Authentication method | **OAuth2 client credentials grant** |
+| Tenant URL | `https://api.dingtalk.io/scim/v2` |
+| OAuth token endpoint | `https://api.dingtalk.io/scim/oauth2/token` |
+| Client identifier | Your DingTalk application's **Client ID / AppKey** |
+| Client secret | Your DingTalk application's **Client Secret / AppSecret** |
+| How credentials are sent | **Header** |
+| Scope | Leave blank |
+
+</Step>
+
+<Step title="Test and save the connection">
+
+Select **Test Connection** where available, then **Create** or **Save**. Entra will obtain and renew access tokens automatically. You do not need to copy access tokens manually. See Microsoft's <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups#oauth-20-client-credentials-grant-flow" target="_blank" rel="noopener noreferrer">client credentials configuration guide</a>.
+
+If you are on a legacy page that directs you to the new admin credentials experience, follow that link to configure the connection. Portal labels can vary as Microsoft updates the interface.
+
+</Step>
+
+</Steps>
+
+## 6. Assign users and groups for synchronization
+
+Use **Enterprise applications → DingTalk SCIM → Users and groups** to manage application assignments.
+
+<Steps>
+
+<Step title="Set the provisioning scope">
+
+In the provisioning scope settings, choose **Sync only assigned users and groups**. Keep User synchronization enabled and disable Group synchronization.
+
+</Step>
+
+<Step title="Assign a test user or security group">
+
+Open the application's **Users and groups** page and select **Add user/group**.
+
+Select a test user or a security group containing your test users. Confirm the selection, select an application role if prompted, and click **Assign** to complete the assignment.
+
+Verify that the user or group appears in the application's assignment list.
+
+</Step>
+
+<Step title="Review the scope filters">
+
+Leave additional attribute-based **Scoping filters** empty unless you need further restrictions. If configured, users must also satisfy these filters.
+
+In the legacy experience, disable Group provisioning under **Mappings → Provision Microsoft Entra ID Groups → Enabled = No**, then save. In the new experience, Microsoft places this setting under <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes#editing-group-attribute-mappings" target="_blank" rel="noopener noreferrer">Scoping filters</a>.
+
+</Step>
+
+</Steps>
+
+### Using a group to select users
+
+Group assignment requires **Microsoft Entra ID P1 or P2**. Use a security-enabled group. Only direct user members are included; nested group members are not included automatically. Keeping Group provisioning disabled still allows group-based user selection. The group itself is not created as a DingTalk department or chat group.
+
+<Warning>
+Membership changes are processed in subsequent provisioning cycles. Removing a member can cause account disablement when no other assignment keeps the user in scope, subject to your provisioning configuration. A direct user assignment continues to apply even after that user leaves the group. See Microsoft's <a href="https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal" target="_blank" rel="noopener noreferrer">application assignment guide</a> and <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">provisioning scope documentation</a>.
+</Warning>
+
+Dynamic membership security groups can also select users for provisioning. Wait for Entra to evaluate the membership rules and confirm that the user appears in the group before testing. Dynamic groups do not automatically expand nested groups. See Microsoft's <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">provisioning scope documentation</a>.
+
+### Users synchronized from on-premises Active Directory
+
+Users synchronized to Entra through **Cloud Sync** have been validated for SCIM on-demand creation with this integration. First confirm that the user exists in Entra, then assign the user or its group through the application's **Users and groups** page.
+
+Some portal views expose another user selector inside the **Scoping filters** wizard. If it displays **Directory synced objects are not allowed** or offers only a **Users** tab, use the application assignment page above. This message in that selector does not establish that AD-synchronized users are unsupported by SCIM.
+
+## 7. Configure User attribute mappings
+
+Open **Attribute mapping → Users**. Configure the following mappings and remove other default mappings.
+
+| Entra source | SCIM target | Mapping type | Match objects using this attribute | Apply this mapping |
+|------------|-----------|------------|----------------------------------|------------------|
+| `objectId` | `externalId` | Direct | **Yes; matching precedence 1** | Always |
+| `userPrincipalName` | `userName` | Direct | No | Always |
+| `displayName` | `displayName` | Direct | No | Always |
+| `mail` | `emails[type eq "work"].value` | Direct; optional | No | Always |
+| `jobTitle` | `title` | Direct; optional | No | Always |
+| Lifecycle expression shown below | `active` | Expression | No | Always |
+
+For active, use the lifecycle expression:
+
+```text
+Switch([IsSoftDeleted], , "False", "True", "True", "False")
+```
+
+This mapping controls DingTalk account enablement through Entra's provisioning lifecycle. Before rollout, test the account disable and re-enable scenarios your organization requires. If you also need Entra **Block sign-in** changes to disable DingTalk accounts, validate that behavior separately; do not assume this expression implements it.
+
+### Do the UPNs have to match?
+
+The on-premises AD UPN and the resulting Entra UPN do not have to be identical. This guide uses the **actual userPrincipalName in Entra** for the DingTalk login ID and objectId to identify the employee. Check the Entra user details first. If Entra shows the tenant's onmicrosoft.com suffix, that value is sent to DingTalk by this mapping. The resulting login ID must comply with your DingTalk organization's policy.
+
+### Mapping notes
+
+- **Identity matching:** objectId → externalId identifies the employee. It becomes the DingTalk employee UserID, not the employee number, and cannot change after creation. Use objectId rather than mailNickname.
+- **Login name:** userPrincipalName → userName sets the DingTalk login ID. It is stored in lowercase and can be updated subject to the organization's login ID policy.
+- **Name and title:** displayName updates the employee name; title updates the job title.
+- **Email:** The work email updates the employee's contact email. It does not create or modify a corporate mailbox or enable email sign-in. The contact email can differ from the login ID; configure and test email sign-in or SSO separately. Only one work email is supported. If the editor exposes a separate `emails[type eq "work"].type` mapping, set it to the constant work.
+- **Resource ID:** Do not add a mapping to id; DingTalk supplies it automatically.
+
+Remove unsupported mappings such as structured name fields (name.givenName, name.familyName, name.formatted), department, manager, employee number, phone numbers, addresses, and passwords. Unsupported business attributes are rejected, typically with HTTP 400. Sending an attribute does not mean that it has been synchronized.
+
+If externalId is unavailable when adding a mapping, look for an existing row targeting externalId and edit that row. Avoid changing the identity mapping after users have been provisioned without first reviewing existing account matches.
+
+## 8. Test provisioning
+
+<Steps>
+
+<Step title="Provision one test user">
+
+Open **Provision on demand** and select your assigned test user.
+
+Run provisioning and confirm that the final provisioning action succeeds.
+
+In DingTalk, verify the employee's name, login ID, UserID, account status, and root department placement.
+
+</Step>
+
+<Step title="Verify changes to the same employee">
+
+Change the test user's display name or job title in its source directory, then provision again once the change is visible in Entra. For an AD-managed user, make the change in AD and allow AD-to-Entra synchronization to complete. Confirm that the same DingTalk employee is updated.
+
+</Step>
+
+<Step title="Test account deactivation and reactivation">
+
+With a disposable test account, verify the required deprovisioning and re-enablement scenarios before expanding the assigned population.
+
+</Step>
+
+</Steps>
+
+Group provisioning is disabled for this integration, so select an individual user for on-demand testing. Assigning a group to the enterprise application selects its user members; it does not create a group through SCIM.
+
+SCIM does not deliver passwords. Verify that the test user can sign in using your organization's chosen login method.
+
+## 9. Start automatic provisioning
+
+After the tests succeed:
+
+<Steps>
+
+<Step title="Start the provisioning service">
+
+Return to the provisioning **Overview**.
+
+Select **Start provisioning**. In the legacy experience, set **Provisioning Status = On** and save.
+
+</Step>
+
+<Step title="Review the initial cycle and expand assignments">
+
+Check **Provisioning logs** to confirm that the initial cycle completes successfully.
+
+Assign the remaining users or security groups through **Users and groups**.
+
+</Step>
+
+</Steps>
+
+On-demand provisioning does not start automatic synchronization. After startup, Entra runs the initial and incremental cycles. Incremental cycles are generally about 40 minutes apart, so changes are not immediate. See Microsoft's <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/configure-automatic-user-provisioning-portal" target="_blank" rel="noopener noreferrer">automatic provisioning guide</a>.
+
+### Verify scheduled synchronization
+
+Use a test account to change **displayName** in the source directory. For an AD-managed user, first confirm the new value in Entra, then check the DingTalk employee name and provisioning logs. Allow both synchronization jobs to run automatically; do not use on-demand provisioning or restart buttons during this test. Changing AD's object name (CN) is not the same as changing its display name.
+
+For a group-based test, use a user who is a direct member of the assigned group and has no separate direct application assignment. Verify creation after adding the user and the required account-state change after removing the user.
+
+**Restart provisioning** requests a new initial cycle and reevaluates objects under the configured scope; it is not a single-user test or a guarantee of immediate execution. Existing source-to-target links are retained. If the overview has no new cycle details, check **Provisioning logs** before restarting again. See Microsoft's <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#provisioning-cycles-initial-and-incremental" target="_blank" rel="noopener noreferrer">provisioning cycle documentation</a>.
+
+In provisioning settings, configure a failure notification email and an accidental deletion threshold appropriate for the number of assigned users.
+
+## 10. Troubleshooting
+
+Open **Provisioning logs**, select the failed event, and review **Troubleshooting & Recommendations**.
+
+<AccordionGroup>
+
+<Accordion title="Connection fails with invalid_client or HTTP 401">
+
+Verify the DingTalk application Client ID and Client Secret, and the connection settings in Section 5.
+
+</Accordion>
+
+<Accordion title="HTTP 403">
+
+Check all required permissions and the All employees permission scope in Section 3. If the error persists, contact DingTalk support to confirm organization eligibility.
+
+</Accordion>
+
+<Accordion title="externalId is greyed out">
+
+Edit the existing mapping that already targets externalId.
+
+</Accordion>
+
+<Accordion title="HTTP 400: unsupported attribute">
+
+Compare your mappings with Section 7 and remove unsupported fields.
+
+</Accordion>
+
+<Accordion title="HTTP 400: invalid login ID">
+
+Ask your DingTalk administrator to check whether the organization's login ID policy accepts the user's UPN.
+
+</Accordion>
+
+<Accordion title="HTTP 409: user already exists">
+
+Check for an existing employee with the same UserID or login ID. Review account matching before retrying.
+
+</Accordion>
+
+<Accordion title="Account capacity or member limit error">
+
+Ask your DingTalk administrator to check the effective enterprise account capacity and current usage. Confirm that purchased capacity is reflected in the effective quota.
+
+</Accordion>
+
+<Accordion title="HTTP 429">
+
+This can indicate rate limiting or another provisioning write in progress for the same organization. Allow Entra to retry and avoid repeatedly starting concurrent manual tasks.
+
+</Accordion>
+
+<Accordion title="HTTP 503 / Service Temporarily Unavailable">
+
+This can indicate a service failure or a downstream business rejection, such as insufficient account capacity. For repeated failures, contact support to confirm the cause instead of repeatedly restarting provisioning.
+
+</Accordion>
+
+<Accordion title="User skipped with NotEffectivelyEntitled">
+
+Verify the completed application assignment under Users and groups, or direct membership in an assigned group. Passing an attribute-based scope check does not replace application assignment.
+
+</Accordion>
+
+<Accordion title="Employee still appears with a test name">
+
+Check Entra displayName and its mapping. Update the source directory and allow provisioning to run. Renaming the AD CN alone might not update displayName.
+
+</Accordion>
+
+<Accordion title="On-demand test succeeds, but changes do not synchronize">
+
+Confirm that provisioning is started, the user is assigned and in scope, and the latest cycle has completed.
+
+</Accordion>
+
+<Accordion title="AD-synchronized user is greyed out, or no Groups tab appears in the scoping wizard">
+
+Use **Enterprise applications → DingTalk SCIM → Users and groups → Add user/group**. For group assignment, also check P1/P2 licensing.
+
+</Accordion>
+
+<Accordion title="Group provisioning fails">
+
+Disable Group synchronization as described in Section 6.
+
+</Accordion>
+
+<Accordion title="Discover identities fails">
+
+Full-directory discovery is not supported by this integration. Use the assignment-based provisioning flow in this guide.
+
+</Accordion>
+
+</AccordionGroup>
+
+For a support request, include the failure timestamp and time zone, affected user's UPN, error code, and error details. Exclude Client Secrets and access tokens. If a creation request timed out, check whether the employee already exists before retrying manually.
