@@ -1,0 +1,384 @@
+---
+title: "Mengkonfigurasi peruntukan pengguna Microsoft Entra ID untuk DingTalk"
+sidebarTitle: "Peruntukan pengguna Microsoft Entra ID (SCIM)"
+description: "Konfigurasikan dan uji peruntukan SCIM daripada Microsoft Entra ID untuk mencipta, mengemas kini dan menyahdayakan akaun pengguna DingTalk secara automatik."
+---
+
+## 1. Gambaran keseluruhan
+
+Gunakan SCIM untuk mencipta dan mengemas kini pengguna DingTalk secara automatik daripada Microsoft Entra ID serta mengurus status akaun mereka. Penyegerakan kitar hayat akaun ini dipanggil *peruntukan pengguna*.
+
+Penyegerakan berlaku sehala, daripada **Microsoft Entra ID ke DingTalk Global**. Gunakan Entra sebagai sumber bagi atribut yang disegerakkan. Perubahan dalam DingTalk tidak dihantar semula ke Entra dan boleh ditulis ganti oleh kemas kini seterusnya.
+
+Penyepaduan ini menyokong **Users**. Penyegerakan kumpulan dan jabatan tidak disokong. Pekerja baharu ditempatkan di jabatan induk organisasi. Anda boleh mengurus penempatan jabatan mereka dalam DingTalk. Penyegerakan profil seterusnya mengekalkan keahlian jabatan tersebut.
+
+<Note>
+Konfigurasikan daftar masuk tunggal (SSO) secara berasingan. Sebelum menjemput pekerja menggunakan akaun mereka, sahkan kaedah log masuk dengan pentadbir DingTalk.
+</Note>
+
+## 2. Sebelum bermula
+
+Sediakan perkara berikut.
+
+- Akaun pentadbir Microsoft Entra dengan kebenaran untuk mengkonfigurasi peruntukan aplikasi perusahaan, seperti **Application Administrator**, dan lesen yang diperlukan untuk ciri peruntukan yang digunakan.
+- Akses pentadbir kepada organisasi DingTalk anda dan konfigurasi aplikasinya.
+- Organisasi DingTalk Global yang layak menggunakan SCIM dan mencipta akaun perusahaan serta masih mempunyai kuota akaun. Hubungi sokongan DingTalk jika anda memerlukan bantuan untuk menyemak kelayakan.
+- Nama prinsipal pengguna (UPN) yang mematuhi dasar ID log masuk DingTalk organisasi anda.
+- Satu pengguna ujian untuk mengesahkan konfigurasi sebelum menugaskan lebih ramai pengguna.
+
+<Warning>
+Jika pengguna sudah mempunyai akaun dalam DingTalk, sahkan padanan akaun sebelum memulakan peruntukan. Konfigurasi ini memadankan Object ID dalam Entra dengan UserID pekerja dalam DingTalk. Akaun sedia ada dengan UserID yang berbeza tidak akan dipautkan secara automatik. Hubungi sokongan DingTalk untuk merancang pemetaan akaun.
+</Warning>
+
+## 3. Sediakan aplikasi DingTalk
+
+<Steps>
+
+<Step title="Buka aplikasi perusahaan">
+
+Log masuk ke <a href="https://open-dev.dingtalk.io/" target="_blank" rel="noopener noreferrer">Platform Pembangun DingTalk</a>.
+
+Pilih organisasi sasaran, kemudian cipta atau buka aplikasi perusahaannya.
+
+</Step>
+
+<Step title="Dapatkan kelayakan aplikasi">
+
+Dapatkan **Client ID / AppKey** dan **Client Secret / AppSecret** aplikasi. Anda akan memasukkan nilai ini dalam Entra pada bahagian 5.
+
+</Step>
+
+<Step title="Berikan akses kepada buku alamat">
+
+Dalam pengurusan kebenaran, tetapkan skop akses buku alamat kepada **All employees**.
+
+Berikan ketiga-tiga kebenaran berikut.
+
+| Keupayaan yang diperlukan | Kod kebenaran |
+|-------------------|---------------|
+| Membaca maklumat pengguna | `qyapi_get_member` |
+| Mencipta, mengemas kini dan mengalih keluar pekerja | `qyapi_manage_addresslist` |
+| Membaca status akaun serta mendayakan atau menyahdayakan akaun | `Contact.OrgAccountSecurity.ReadWrite` |
+
+</Step>
+
+</Steps>
+
+Kebenaran `Contact.OrgAccountSecurity.ReadWrite` juga diperlukan semasa membaca maklumat pengguna supaya status aktif setiap akaun dapat diperoleh dan dikembalikan.
+
+Skop **All employees** memberi aplikasi DingTalk akses kepada buku alamat. Anda memilih pengguna Entra yang hendak disegerakkan secara berasingan pada bahagian 6.
+
+<Warning>
+Simpan Client Secret di tempat yang selamat. Jangan sertakannya dalam tangkapan skrin atau permintaan sokongan.
+</Warning>
+
+## 4. Cipta aplikasi perusahaan Microsoft Entra
+
+Dalam <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">pusat pentadbir Microsoft Entra</a>, ikuti langkah berikut.
+
+<Steps>
+
+<Step title="Cipta aplikasi tersuai">
+
+Buka **Entra ID → Enterprise applications → New application**.
+
+Pilih **Create your own application**.
+
+Namakan aplikasi **DingTalk SCIM**.
+
+</Step>
+
+<Step title="Pilih aplikasi di luar galeri">
+
+Pilih **Integrate any other application you don't find in the gallery (Non-gallery)**.
+
+Cipta aplikasi tersebut dan buka untuk meneruskan konfigurasi.
+
+</Step>
+
+</Steps>
+
+Gunakan aplikasi di luar galeri yang baru dicipta ini untuk langkah seterusnya.
+
+## 5. Sambungkan Entra kepada DingTalk
+
+<Steps>
+
+<Step title="Masukkan butiran sambungan">
+
+Buka **Provisioning → New configuration**, kemudian isi medan berikut.
+
+| Medan | Nilai |
+|-----|-----|
+| Authentication method | **OAuth2 client credentials grant** |
+| Tenant URL | `https://api.dingtalk.io/scim/v2` |
+| OAuth token endpoint | `https://api.dingtalk.io/scim/oauth2/token` |
+| Client identifier | **Client ID / AppKey** aplikasi DingTalk anda |
+| Client secret | **Client Secret / AppSecret** aplikasi DingTalk anda |
+| How credentials are sent | **Header** |
+| Scope | Biarkan kosong |
+
+</Step>
+
+<Step title="Uji dan simpan sambungan">
+
+Jika tersedia, pilih **Test Connection**, kemudian pilih **Create** atau **Save**. Entra mendapatkan dan memperbaharui token akses secara automatik. Anda tidak perlu menyalin token akses secara manual. Rujuk <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups#oauth-20-client-credentials-grant-flow" target="_blank" rel="noopener noreferrer">panduan Microsoft tentang kelayakan klien</a>.
+
+Jika halaman lama mengarahkan anda ke antara muka kelayakan pentadbir yang baharu, ikuti pautan itu untuk mengkonfigurasi sambungan. Label dalam portal mungkin berubah apabila Microsoft mengemas kini antara mukanya.
+
+</Step>
+
+</Steps>
+
+## 6. Tugaskan pengguna dan kumpulan untuk penyegerakan
+
+Urus penugasan aplikasi melalui **Enterprise applications → DingTalk SCIM → Users and groups**.
+
+<Steps>
+
+<Step title="Tetapkan skop peruntukan">
+
+Dalam tetapan skop peruntukan, pilih **Sync only assigned users and groups**. Dayakan penyegerakan pengguna dan nyahdayakan penyegerakan kumpulan.
+
+</Step>
+
+<Step title="Tugaskan pengguna ujian atau kumpulan keselamatan">
+
+Buka halaman **Users and groups** aplikasi dan pilih **Add user/group**.
+
+Pilih pengguna ujian atau kumpulan keselamatan yang mengandungi pengguna ujian. Sahkan pilihan anda, pilih peranan aplikasi jika diminta, kemudian klik **Assign**.
+
+Pastikan pengguna atau kumpulan tersebut dipaparkan dalam senarai penugasan aplikasi.
+
+</Step>
+
+<Step title="Semak penapis skop">
+
+Biarkan **Scoping filters** berasaskan atribut kosong melainkan anda memerlukan sekatan tambahan. Jika penapis ditetapkan, pengguna juga mesti memenuhi kriterianya.
+
+Dalam antara muka lama, nyahdayakan peruntukan kumpulan melalui **Mappings → Provision Microsoft Entra ID Groups → Enabled = No**, kemudian simpan. Dalam antara muka baharu, Microsoft meletakkan tetapan ini di bawah <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes#editing-group-attribute-mappings" target="_blank" rel="noopener noreferrer">Scoping filters</a>.
+
+</Step>
+
+</Steps>
+
+### Memilih pengguna melalui kumpulan
+
+Penugasan kumpulan memerlukan **Microsoft Entra ID P1 atau P2**. Gunakan kumpulan yang mendayakan ciri keselamatan. Hanya pengguna yang menjadi ahli langsung disertakan. Ahli kumpulan bersarang tidak disertakan secara automatik. Anda masih boleh memilih pengguna melalui kumpulan walaupun peruntukan kumpulan dinyahdayakan. Kumpulan itu sendiri tidak dicipta sebagai jabatan atau kumpulan sembang DingTalk.
+
+<Warning>
+Perubahan keahlian diproses dalam kitaran peruntukan berikutnya. Bergantung pada konfigurasi peruntukan, mengalih keluar ahli boleh menyahdayakan akaunnya jika tiada penugasan lain yang mengekalkannya dalam skop. Penugasan terus kepada pengguna masih berkuat kuasa selepas pengguna meninggalkan kumpulan. Rujuk <a href="https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal" target="_blank" rel="noopener noreferrer">panduan penugasan aplikasi</a> dan <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">dokumentasi skop peruntukan</a> Microsoft.
+</Warning>
+
+Kumpulan keselamatan dengan keahlian dinamik juga boleh digunakan untuk memilih pengguna. Tunggu sehingga Entra menilai peraturan keahlian dan pastikan pengguna disenaraikan dalam kumpulan sebelum menguji. Kumpulan dinamik tidak menyertakan ahli kumpulan bersarang secara automatik. Rujuk <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">dokumentasi skop peruntukan Microsoft</a>.
+
+### Pengguna yang disegerakkan daripada Active Directory setempat
+
+Penciptaan pengguna melalui peruntukan atas permintaan telah disahkan untuk pengguna yang disegerakkan ke Entra melalui **Cloud Sync**. Pastikan pengguna wujud dalam Entra, kemudian tugaskan pengguna atau kumpulannya melalui halaman **Users and groups** aplikasi.
+
+Sesetengah paparan portal menyediakan pemilih pengguna tambahan dalam bestari **Scoping filters**. Jika mesej **Directory synced objects are not allowed** dipaparkan atau hanya ada tab **Users**, gunakan halaman penugasan aplikasi di atas. Mesej pada pemilih itu tidak menunjukkan bahawa SCIM tidak menyokong pengguna yang disegerakkan daripada AD.
+
+## 7. Konfigurasikan pemetaan atribut pengguna
+
+Buka **Attribute mapping → Users**. Tetapkan pemetaan berikut dan alih keluar pemetaan lalai yang lain.
+
+| Sumber Entra | Sasaran SCIM | Jenis pemetaan | Match objects using this attribute | Apply this mapping |
+|------------|-----------|------------|----------------------------------|------------------|
+| `objectId` | `externalId` | Direct | **Yes, keutamaan padanan 1** | Always |
+| `userPrincipalName` | `userName` | Direct | No | Always |
+| `displayName` | `displayName` | Direct | No | Always |
+| `mail` | `emails[type eq "work"].value` | Direct (pilihan) | No | Always |
+| `jobTitle` | `title` | Direct (pilihan) | No | Always |
+| Ungkapan kitar hayat di bawah | `active` | Expression | No | Always |
+
+Gunakan ungkapan kitar hayat berikut untuk active.
+
+```text
+Switch([IsSoftDeleted], , "False", "True", "True", "False")
+```
+
+Pemetaan ini mengawal sama ada akaun DingTalk didayakan melalui kitar hayat peruntukan Entra. Sebelum meluaskan penggunaan, uji senario penyahdayaan dan pengaktifan semula yang diperlukan oleh organisasi anda. Jika perubahan **Block sign-in** dalam Entra juga perlu menyahdayakan akaun DingTalk, uji tingkah laku itu secara berasingan. Ungkapan ini tidak menjamin kesan tersebut.
+
+### Adakah UPN mesti sepadan?
+
+UPN dalam AD setempat boleh berbeza daripada UPN yang terhasil dalam Entra. Pemetaan ini menggunakan **nilai sebenar userPrincipalName dalam Entra** sebagai ID log masuk DingTalk dan objectId untuk mengenal pasti pekerja. Semak butiran pengguna dalam Entra dahulu. Jika UPN menggunakan akhiran onmicrosoft.com penyewa, nilai itu dihantar kepada DingTalk. ID log masuk yang terhasil mesti mematuhi dasar organisasi DingTalk anda.
+
+### Nota pemetaan
+
+- **Padanan identiti.** objectId → externalId mengenal pasti pekerja. Nilai ini menjadi UserID pekerja DingTalk, berbeza daripada nombor pekerja, dan tidak boleh diubah selepas penciptaan. Gunakan objectId untuk padanan. Elakkan mailNickname.
+- **Nama log masuk.** userPrincipalName → userName menetapkan ID log masuk DingTalk. ID disimpan dalam huruf kecil dan boleh dikemas kini tertakluk pada dasar organisasi.
+- **Nama dan jawatan.** displayName mengemas kini nama pekerja dan title mengemas kini jawatannya.
+- **E-mel.** E-mel kerja mengemas kini alamat e-mel perhubungan pekerja. Pemetaan ini tidak mencipta atau mengubah peti mel korporat dan tidak mendayakan log masuk melalui e-mel. Alamat perhubungan boleh berbeza daripada ID log masuk. Konfigurasikan dan uji log masuk melalui e-mel atau SSO secara berasingan. Hanya satu e-mel kerja disokong. Jika editor memaparkan pemetaan `emails[type eq "work"].type` yang berasingan, tetapkan nilainya kepada pemalar work.
+- **ID sumber.** DingTalk membekalkan id secara automatik. Jangan tambah pemetaan untuk atribut ini.
+
+Alih keluar pemetaan yang tidak disokong seperti medan nama berstruktur (name.givenName, name.familyName, name.formatted), jabatan, pengurus, nombor pekerja, nombor telefon, alamat dan kata laluan. Atribut perniagaan yang tidak disokong biasanya ditolak dengan HTTP 400. Penghantaran atribut belum mengesahkan bahawa atribut tersebut berjaya disegerakkan.
+
+Jika externalId tidak tersedia semasa menambah pemetaan, cari baris sedia ada yang menyasarkan externalId dan edit baris itu. Semak padanan akaun sedia ada sebelum mengubah pemetaan identiti untuk pengguna yang telah diperuntukkan.
+
+## 8. Uji peruntukan
+
+<Steps>
+
+<Step title="Jalankan peruntukan untuk satu pengguna ujian">
+
+Buka **Provision on demand** dan pilih pengguna ujian yang telah ditugaskan.
+
+Jalankan peruntukan dan pastikan tindakan peruntukan terakhir berjaya.
+
+Dalam DingTalk, semak nama pekerja, ID log masuk, UserID, status akaun dan penempatannya di jabatan induk.
+
+</Step>
+
+<Step title="Sahkan kemas kini pada pekerja yang sama">
+
+Ubah nama paparan atau jawatan pengguna ujian dalam direktori sumber. Jalankan peruntukan sekali lagi selepas perubahan kelihatan dalam Entra. Bagi pengguna yang diurus oleh AD, buat perubahan dalam AD dan tunggu penyegerakan ke Entra selesai. Pastikan rekod pekerja yang sama dikemas kini dalam DingTalk.
+
+</Step>
+
+<Step title="Uji penyahdayaan dan pengaktifan semula akaun">
+
+Sebelum meluaskan penugasan, gunakan akaun ujian sementara untuk mengesahkan senario penamatan peruntukan dan pengaktifan semula yang diperlukan.
+
+</Step>
+
+</Steps>
+
+Pilih pengguna individu untuk ujian atas permintaan kerana peruntukan kumpulan dinyahdayakan. Menugaskan kumpulan kepada aplikasi perusahaan memilih pengguna yang menjadi ahlinya. Tindakan ini tidak mencipta kumpulan melalui SCIM.
+
+SCIM tidak menghantar kata laluan. Pastikan pengguna ujian boleh log masuk menggunakan kaedah yang dipilih oleh organisasi anda.
+
+## 9. Mulakan peruntukan automatik
+
+Selepas ujian berjaya, ikuti langkah berikut.
+
+<Steps>
+
+<Step title="Mulakan perkhidmatan peruntukan">
+
+Kembali ke halaman **Overview** bagi peruntukan.
+
+Pilih **Start provisioning**. Dalam antara muka lama, tetapkan **Provisioning Status = On** dan simpan.
+
+</Step>
+
+<Step title="Semak kitaran awal dan luaskan penugasan">
+
+Semak **Provisioning logs** dan pastikan kitaran awal selesai dengan jayanya.
+
+Tugaskan pengguna atau kumpulan keselamatan yang selebihnya melalui **Users and groups**.
+
+</Step>
+
+</Steps>
+
+Peruntukan atas permintaan tidak memulakan penyegerakan automatik. Selepas peruntukan dimulakan, Entra menjalankan kitaran awal dan kitaran tambahan. Kitaran tambahan biasanya berlaku kira-kira setiap 40 minit, jadi perubahan mengambil masa untuk muncul. Rujuk <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/configure-automatic-user-provisioning-portal" target="_blank" rel="noopener noreferrer">panduan peruntukan automatik Microsoft</a>.
+
+### Sahkan penyegerakan berjadual
+
+Gunakan akaun ujian untuk mengubah **displayName** dalam direktori sumber. Bagi pengguna yang diurus oleh AD, pastikan nilai baharu muncul dalam Entra, kemudian semak nama pekerja dalam DingTalk dan log peruntukan. Biarkan kedua-dua proses penyegerakan berjalan secara automatik. Elakkan peruntukan atas permintaan atau memulakan semula proses semasa ujian. Mengubah nama objek AD (CN) berbeza daripada mengubah nama paparannya.
+
+Untuk ujian penugasan kumpulan, gunakan ahli langsung kumpulan yang tiada penugasan terus kepada aplikasi. Sahkan bahawa akaun dicipta selepas pengguna ditambahkan dan status akaun berubah seperti yang dikehendaki selepas pengguna dialih keluar.
+
+**Restart provisioning** meminta kitaran awal baharu dan menilai semula objek dalam skop yang dikonfigurasikan. Perintah ini bukan ujian pengguna individu dan tidak menjamin pelaksanaan serta-merta. Pautan antara objek sumber dengan objek sasaran dikekalkan. Jika butiran kitaran baharu belum muncul dalam gambaran keseluruhan, semak **Provisioning logs** sebelum memulakan semula. Rujuk <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#provisioning-cycles-initial-and-incremental" target="_blank" rel="noopener noreferrer">dokumentasi Microsoft tentang kitaran peruntukan</a>.
+
+Dalam tetapan peruntukan, tetapkan alamat e-mel untuk pemberitahuan kegagalan dan ambang pemadaman tidak sengaja yang bersesuaian dengan bilangan pengguna yang ditugaskan.
+
+## 10. Penyelesaian masalah
+
+Buka **Provisioning logs**, pilih peristiwa yang gagal dan semak **Troubleshooting & Recommendations**.
+
+<AccordionGroup>
+
+<Accordion title="Sambungan gagal dengan invalid_client atau HTTP 401">
+
+Semak Client ID dan Client Secret aplikasi DingTalk serta tetapan sambungan dalam bahagian 5.
+
+</Accordion>
+
+<Accordion title="HTTP 403">
+
+Semak semua kebenaran yang diperlukan dan skop **All employees** dalam bahagian 3. Jika ralat berterusan, hubungi sokongan DingTalk untuk mengesahkan kelayakan organisasi.
+
+</Accordion>
+
+<Accordion title="externalId tidak boleh dipilih">
+
+Edit baris pemetaan sedia ada yang menyasarkan externalId.
+
+</Accordion>
+
+<Accordion title="HTTP 400 kerana atribut tidak disokong">
+
+Bandingkan pemetaan dengan bahagian 7 dan alih keluar medan yang tidak disokong.
+
+</Accordion>
+
+<Accordion title="HTTP 400 kerana ID log masuk tidak sah">
+
+Minta pentadbir DingTalk menyemak sama ada dasar ID log masuk organisasi menerima UPN pengguna.
+
+</Accordion>
+
+<Accordion title="HTTP 409 kerana pengguna sudah wujud">
+
+Semak sama ada terdapat pekerja dengan UserID atau ID log masuk yang sama. Sahkan padanan akaun sebelum mencuba lagi.
+
+</Accordion>
+
+<Accordion title="Kuota akaun atau had ahli dicapai">
+
+Minta pentadbir DingTalk menyemak kuota akaun perusahaan yang berkuat kuasa dan penggunaan semasa. Pastikan kapasiti yang dibeli sudah termasuk dalam kuota berkesan.
+
+</Accordion>
+
+<Accordion title="HTTP 429">
+
+Kekerapan permintaan mungkin melebihi had atau operasi tulis peruntukan lain sedang dijalankan untuk organisasi yang sama. Tunggu Entra mencuba semula dan elakkan daripada memulakan beberapa tugas manual serentak.
+
+</Accordion>
+
+<Accordion title="HTTP 503 / Service Temporarily Unavailable">
+
+Ralat ini mungkin berpunca daripada gangguan perkhidmatan atau penolakan oleh sistem hiliran, misalnya kerana kuota akaun tidak mencukupi. Jika kegagalan berulang, hubungi sokongan untuk mengesahkan puncanya sebelum memulakan semula peruntukan.
+
+</Accordion>
+
+<Accordion title="Pengguna dilangkau dengan mesej NotEffectivelyEntitled">
+
+Semak penugasan aplikasi dalam **Users and groups** atau keahlian langsung dalam kumpulan yang ditugaskan. Pengguna yang memenuhi penapis atribut masih memerlukan penugasan aplikasi.
+
+</Accordion>
+
+<Accordion title="Nama ujian masih tertera pada rekod pekerja">
+
+Semak displayName dalam Entra dan pemetaannya. Kemas kini direktori sumber dan tunggu peruntukan berjalan. Mengubah CN dalam AD sahaja mungkin tidak mengemas kini displayName.
+
+</Accordion>
+
+<Accordion title="Ujian atas permintaan berjaya tetapi perubahan tidak disegerakkan">
+
+Pastikan peruntukan telah dimulakan, pengguna telah ditugaskan dan termasuk dalam skop, serta kitaran terkini telah selesai.
+
+</Accordion>
+
+<Accordion title="Pengguna daripada AD tidak boleh dipilih atau tab Groups tiada dalam bestari skop">
+
+Buka **Enterprise applications → DingTalk SCIM → Users and groups → Add user/group**. Untuk penugasan kumpulan, semak juga lesen P1/P2.
+
+</Accordion>
+
+<Accordion title="Peruntukan kumpulan gagal">
+
+Nyahdayakan penyegerakan kumpulan seperti dalam bahagian 6.
+
+</Accordion>
+
+<Accordion title="Discover identities gagal">
+
+Penyepaduan ini tidak menyokong penemuan identiti di seluruh direktori. Gunakan aliran peruntukan berdasarkan penugasan aplikasi dalam panduan ini.
+
+</Accordion>
+
+</AccordionGroup>
+
+Semasa menghubungi sokongan, sertakan waktu kegagalan berserta zon waktu, UPN pengguna yang terjejas, kod ralat dan butirannya. Jangan sertakan Client Secret atau token akses. Jika permintaan penciptaan akaun tamat masa, semak sama ada pekerja tersebut sudah wujud sebelum mencuba semula secara manual.

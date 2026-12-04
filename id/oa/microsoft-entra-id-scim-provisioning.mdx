@@ -1,0 +1,384 @@
+---
+title: "Mengonfigurasi provisi pengguna Microsoft Entra ID untuk DingTalk"
+sidebarTitle: "Provisi pengguna Microsoft Entra ID (SCIM)"
+description: "Konfigurasikan dan uji provisi SCIM dari Microsoft Entra ID untuk membuat, memperbarui, dan menonaktifkan akun pengguna DingTalk secara otomatis."
+---
+
+## 1. Ringkasan
+
+Dengan SCIM, Microsoft Entra ID dapat membuat dan memperbarui pengguna secara otomatis di DingTalk serta mengelola status akun mereka. Sinkronisasi siklus hidup akun ini disebut *provisi*.
+
+Sinkronisasi berlangsung satu arah, dari **Microsoft Entra ID ke DingTalk Global**. Entra menjadi sumber data untuk atribut yang disinkronkan. Perubahan di DingTalk tidak dikirim kembali ke Entra dan dapat ditimpa pada siklus berikutnya.
+
+Integrasi ini mendukung **Users**. Grup dan departemen tidak disinkronkan. Karyawan baru ditempatkan di departemen induk organisasi. Anda dapat memindahkan mereka ke departemen lain di DingTalk. Sinkronisasi profil berikutnya mempertahankan keanggotaan departemen tersebut.
+
+<Note>
+Konfigurasikan single sign-on (SSO) secara terpisah. Sebelum mengundang karyawan menggunakan akun mereka, konfirmasikan metode masuk dengan administrator DingTalk.
+</Note>
+
+## 2. Sebelum memulai
+
+Siapkan hal berikut.
+
+- Akun administrator Microsoft Entra yang berwenang mengonfigurasi provisi aplikasi perusahaan, misalnya **Application Administrator**, serta lisensi untuk fitur provisi yang akan digunakan.
+- Akses administrator ke organisasi DingTalk dan konfigurasi aplikasinya.
+- Organisasi DingTalk Global yang memenuhi syarat untuk SCIM dan pembuatan akun perusahaan, serta memiliki kuota akun yang tersedia. Hubungi dukungan DingTalk untuk mengonfirmasi kelayakan jika diperlukan.
+- Nama prinsipal pengguna (UPN) yang sesuai dengan kebijakan ID masuk DingTalk organisasi Anda.
+- Satu pengguna uji untuk memverifikasi konfigurasi sebelum menambahkan lebih banyak pengguna.
+
+<Warning>
+Jika pengguna sudah memiliki akun DingTalk, periksa kecocokan akun sebelum memulai provisi. Konfigurasi ini mencocokkan Object ID di Entra dengan UserID karyawan di DingTalk. Akun lama dengan UserID berbeda tidak akan ditautkan secara otomatis. Hubungi dukungan DingTalk untuk merencanakan pemetaan akun.
+</Warning>
+
+## 3. Siapkan aplikasi DingTalk
+
+<Steps>
+
+<Step title="Buka aplikasi perusahaan">
+
+Masuk ke <a href="https://open-dev.dingtalk.io/" target="_blank" rel="noopener noreferrer">Platform Pengembang DingTalk</a>.
+
+Pilih organisasi tujuan, lalu buat atau buka aplikasi perusahaannya.
+
+</Step>
+
+<Step title="Dapatkan kredensial aplikasi">
+
+Salin **Client ID / AppKey** dan **Client Secret / AppSecret** aplikasi. Anda akan memasukkannya di Entra pada bagian 5.
+
+</Step>
+
+<Step title="Berikan akses ke buku alamat">
+
+Di pengelolaan izin, atur cakupan akses buku alamat ke **All employees**.
+
+Aktifkan ketiga izin berikut.
+
+| Kemampuan yang diperlukan | Kode izin |
+|-------------------|---------------|
+| Membaca informasi pengguna | `qyapi_get_member` |
+| Membuat, memperbarui, dan menghapus karyawan | `qyapi_manage_addresslist` |
+| Membaca status akun serta mengaktifkan atau menonaktifkan akun | `Contact.OrgAccountSecurity.ReadWrite` |
+
+</Step>
+
+</Steps>
+
+Izin `Contact.OrgAccountSecurity.ReadWrite` juga diperlukan saat membaca pengguna agar status aktif setiap akun dapat diambil dan dikembalikan.
+
+Cakupan **All employees** memberikan akses ke buku alamat DingTalk. Anda memilih pengguna Entra yang akan disinkronkan secara terpisah pada bagian 6.
+
+<Warning>
+Simpan Client Secret dengan aman. Jangan sertakan nilainya dalam tangkapan layar atau permintaan dukungan.
+</Warning>
+
+## 4. Buat aplikasi perusahaan di Microsoft Entra
+
+Di <a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">pusat admin Microsoft Entra</a>, lakukan langkah berikut.
+
+<Steps>
+
+<Step title="Buat aplikasi kustom">
+
+Buka **Entra ID → Enterprise applications → New application**.
+
+Pilih **Create your own application**.
+
+Beri nama aplikasi **DingTalk SCIM**.
+
+</Step>
+
+<Step title="Pilih aplikasi non-galeri">
+
+Pilih **Integrate any other application you don't find in the gallery (Non-gallery)**.
+
+Buat aplikasi, lalu buka untuk melanjutkan.
+
+</Step>
+
+</Steps>
+
+Gunakan aplikasi non-galeri yang baru dibuat ini untuk langkah berikutnya.
+
+## 5. Hubungkan Entra ke DingTalk
+
+<Steps>
+
+<Step title="Masukkan detail koneksi">
+
+Buka **Provisioning → New configuration**, lalu isi kolom berikut.
+
+| Kolom | Nilai |
+|-----|-----|
+| Authentication method | **OAuth2 client credentials grant** |
+| Tenant URL | `https://api.dingtalk.io/scim/v2` |
+| OAuth token endpoint | `https://api.dingtalk.io/scim/oauth2/token` |
+| Client identifier | **Client ID / AppKey** aplikasi DingTalk Anda |
+| Client secret | **Client Secret / AppSecret** aplikasi DingTalk Anda |
+| How credentials are sent | **Header** |
+| Scope | Biarkan kosong |
+
+</Step>
+
+<Step title="Uji dan simpan koneksi">
+
+Jika tersedia, pilih **Test Connection**, lalu pilih **Create** atau **Save**. Entra mengambil dan memperbarui token akses secara otomatis. Anda tidak perlu menyalin token secara manual. Lihat <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups#oauth-20-client-credentials-grant-flow" target="_blank" rel="noopener noreferrer">panduan Microsoft tentang kredensial klien</a>.
+
+Jika halaman lama mengarahkan Anda ke antarmuka kredensial admin yang baru, ikuti tautan tersebut untuk mengonfigurasi koneksi. Nama menu dapat berubah saat Microsoft memperbarui portal.
+
+</Step>
+
+</Steps>
+
+## 6. Tetapkan pengguna dan grup untuk disinkronkan
+
+Kelola penetapan aplikasi melalui **Enterprise applications → DingTalk SCIM → Users and groups**.
+
+<Steps>
+
+<Step title="Tetapkan cakupan provisi">
+
+Di pengaturan cakupan provisi, pilih **Sync only assigned users and groups**. Aktifkan sinkronisasi pengguna dan nonaktifkan sinkronisasi grup.
+
+</Step>
+
+<Step title="Tetapkan pengguna uji atau grup keamanan">
+
+Buka halaman **Users and groups** pada aplikasi, lalu pilih **Add user/group**.
+
+Pilih pengguna uji atau grup keamanan yang berisi pengguna uji. Konfirmasikan pilihan, pilih peran aplikasi jika diminta, lalu klik **Assign**.
+
+Pastikan pengguna atau grup muncul dalam daftar penetapan aplikasi.
+
+</Step>
+
+<Step title="Periksa filter cakupan">
+
+Biarkan **Scoping filters** berbasis atribut kosong kecuali Anda perlu mempersempit cakupan. Jika filter diisi, pengguna juga harus memenuhi kriterianya.
+
+Di antarmuka lama, nonaktifkan provisi grup melalui **Mappings → Provision Microsoft Entra ID Groups → Enabled = No**, lalu simpan. Di antarmuka baru, Microsoft menempatkan pengaturan ini di <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes#editing-group-attribute-mappings" target="_blank" rel="noopener noreferrer">Scoping filters</a>.
+
+</Step>
+
+</Steps>
+
+### Memilih pengguna melalui grup
+
+Penetapan grup memerlukan **Microsoft Entra ID P1 atau P2**. Gunakan grup dengan fitur keamanan aktif. Hanya pengguna yang menjadi anggota langsung yang disertakan. Anggota grup bertingkat tidak otomatis disertakan. Anda tetap bisa memilih pengguna melalui grup saat provisi grup dinonaktifkan. Grup tersebut tidak dibuat sebagai departemen atau grup percakapan di DingTalk.
+
+<Warning>
+Perubahan keanggotaan diproses pada siklus provisi berikutnya. Bergantung pada konfigurasi provisi, mengeluarkan anggota dari grup dapat menonaktifkan akunnya jika tidak ada penetapan lain yang masih mencakup pengguna tersebut. Penetapan langsung ke pengguna tetap berlaku setelah pengguna keluar dari grup. Lihat <a href="https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal" target="_blank" rel="noopener noreferrer">panduan penetapan aplikasi</a> dan <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">dokumentasi cakupan provisi</a> dari Microsoft.
+</Warning>
+
+Grup keamanan dengan keanggotaan dinamis juga dapat digunakan. Tunggu hingga Entra mengevaluasi aturan keanggotaan dan pastikan pengguna muncul dalam grup sebelum menguji. Grup dinamis tidak otomatis menyertakan anggota grup bertingkat. Lihat <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">dokumentasi Microsoft tentang cakupan provisi</a>.
+
+### Pengguna dari Active Directory lokal
+
+Integrasi ini telah diuji untuk membuat pengguna melalui provisi sesuai permintaan setelah pengguna disinkronkan ke Entra menggunakan **Cloud Sync**. Pastikan pengguna sudah ada di Entra, lalu tetapkan pengguna atau grupnya melalui halaman **Users and groups** pada aplikasi.
+
+Beberapa tampilan portal menyediakan pemilih pengguna lain dalam panduan **Scoping filters**. Jika muncul pesan **Directory synced objects are not allowed** atau hanya ada tab **Users**, gunakan halaman penetapan aplikasi di atas. Pesan pada pemilih tersebut tidak menunjukkan bahwa SCIM tidak mendukung pengguna dari AD.
+
+## 7. Konfigurasikan pemetaan atribut pengguna
+
+Buka **Attribute mapping → Users**. Konfigurasikan pemetaan di bawah ini, lalu hapus pemetaan bawaan lainnya.
+
+| Sumber di Entra | Target SCIM | Jenis pemetaan | Match objects using this attribute | Apply this mapping |
+|------------|-----------|------------|----------------------------------|------------------|
+| `objectId` | `externalId` | Direct | **Yes, prioritas pencocokan 1** | Always |
+| `userPrincipalName` | `userName` | Direct | No | Always |
+| `displayName` | `displayName` | Direct | No | Always |
+| `mail` | `emails[type eq "work"].value` | Direct (opsional) | No | Always |
+| `jobTitle` | `title` | Direct (opsional) | No | Always |
+| Ekspresi siklus hidup di bawah ini | `active` | Expression | No | Always |
+
+Gunakan ekspresi siklus hidup berikut untuk active.
+
+```text
+Switch([IsSoftDeleted], , "False", "True", "True", "False")
+```
+
+Pemetaan ini mengontrol status aktif akun DingTalk melalui siklus hidup provisi Entra. Sebelum menerapkannya secara luas, uji skenario penonaktifan dan pengaktifan kembali yang diperlukan organisasi Anda. Jika perubahan **Block sign-in** di Entra juga harus menonaktifkan akun DingTalk, uji perilaku itu secara terpisah. Ekspresi ini tidak menjamin hasil tersebut.
+
+### Apakah UPN harus sama?
+
+UPN di AD lokal dan UPN yang dihasilkan di Entra boleh berbeda. Pemetaan ini menggunakan **nilai userPrincipalName yang tercatat di Entra** sebagai ID masuk DingTalk dan objectId untuk mengidentifikasi karyawan. Periksa detail pengguna di Entra. Jika UPN memakai akhiran onmicrosoft.com milik penyewa, nilai itulah yang dikirim ke DingTalk. ID masuk harus sesuai dengan kebijakan organisasi DingTalk Anda.
+
+### Catatan pemetaan
+
+- **Pencocokan identitas.** objectId → externalId mengidentifikasi karyawan. Nilai ini menjadi UserID karyawan di DingTalk, berbeda dari nomor karyawan, dan tidak dapat diubah setelah akun dibuat. Gunakan objectId untuk pencocokan. Hindari mailNickname.
+- **Nama masuk.** userPrincipalName → userName menetapkan ID masuk DingTalk. ID disimpan dalam huruf kecil dan dapat diperbarui sesuai kebijakan organisasi.
+- **Nama dan jabatan.** displayName memperbarui nama karyawan dan title memperbarui jabatan.
+- **Email.** Email kerja memperbarui alamat email kontak karyawan. Pemetaan ini tidak membuat atau mengubah kotak surat perusahaan maupun mengaktifkan proses masuk melalui email. Email kontak dapat berbeda dari ID masuk. Konfigurasikan dan uji proses masuk melalui email atau SSO secara terpisah. Hanya satu email kerja yang didukung. Jika editor menyediakan pemetaan `emails[type eq "work"].type` terpisah, atur nilainya ke konstanta work.
+- **ID sumber daya.** DingTalk mengisi id secara otomatis. Jangan tambahkan pemetaan untuk atribut tersebut.
+
+Hapus pemetaan yang tidak didukung, termasuk komponen nama (name.givenName, name.familyName, name.formatted), departemen, manajer, nomor karyawan, nomor telepon, alamat, dan kata sandi. Atribut bisnis yang tidak didukung biasanya ditolak dengan HTTP 400. Pengiriman atribut belum membuktikan bahwa atribut tersebut sudah disinkronkan.
+
+Jika externalId tidak tersedia saat menambahkan pemetaan, cari dan edit baris yang sudah menargetkan externalId. Periksa kecocokan akun lama sebelum mengubah pemetaan identitas untuk pengguna yang sudah diprovisi.
+
+## 8. Uji provisi
+
+<Steps>
+
+<Step title="Jalankan provisi untuk satu pengguna uji">
+
+Buka **Provision on demand**, lalu pilih pengguna uji yang sudah ditetapkan.
+
+Jalankan provisi dan pastikan tindakan provisi terakhir berhasil.
+
+Di DingTalk, periksa nama karyawan, ID masuk, UserID, status akun, dan penempatan di departemen induk.
+
+</Step>
+
+<Step title="Verifikasi perubahan pada karyawan yang sama">
+
+Ubah nama tampilan atau jabatan pengguna uji di direktori sumber. Setelah perubahan terlihat di Entra, jalankan provisi lagi. Untuk pengguna yang dikelola AD, lakukan perubahan di AD dan tunggu sinkronisasi ke Entra selesai. Pastikan data karyawan yang sama diperbarui di DingTalk.
+
+</Step>
+
+<Step title="Uji penonaktifan dan pengaktifan kembali akun">
+
+Sebelum memperluas penetapan, gunakan akun uji sementara untuk memverifikasi skenario penghentian provisi dan pengaktifan kembali yang diperlukan.
+
+</Step>
+
+</Steps>
+
+Pilih satu pengguna untuk pengujian sesuai permintaan karena provisi grup dinonaktifkan. Menetapkan grup ke aplikasi perusahaan memilih anggotanya untuk provisi pengguna. Tindakan ini tidak membuat grup melalui SCIM.
+
+SCIM tidak mengirimkan kata sandi. Pastikan pengguna uji dapat masuk dengan metode yang dipilih organisasi Anda.
+
+## 9. Mulai provisi otomatis
+
+Setelah pengujian berhasil, lakukan langkah berikut.
+
+<Steps>
+
+<Step title="Mulai layanan provisi">
+
+Kembali ke halaman **Overview** provisi.
+
+Pilih **Start provisioning**. Di antarmuka lama, atur **Provisioning Status = On**, lalu simpan.
+
+</Step>
+
+<Step title="Periksa siklus awal dan perluas penetapan">
+
+Periksa **Provisioning logs** dan pastikan siklus awal berhasil diselesaikan.
+
+Tetapkan pengguna atau grup keamanan lainnya melalui **Users and groups**.
+
+</Step>
+
+</Steps>
+
+Provisi sesuai permintaan tidak memulai sinkronisasi otomatis. Setelah layanan dimulai, Entra menjalankan siklus awal dan siklus inkremental. Siklus inkremental biasanya berjalan sekitar setiap 40 menit sehingga perubahan memerlukan waktu. Lihat <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/configure-automatic-user-provisioning-portal" target="_blank" rel="noopener noreferrer">panduan provisi otomatis Microsoft</a>.
+
+### Verifikasi sinkronisasi terjadwal
+
+Dengan akun uji, ubah **displayName** di direktori sumber. Untuk pengguna yang dikelola AD, pastikan nilai baru sudah terlihat di Entra, lalu periksa nama karyawan di DingTalk dan log provisi. Biarkan kedua proses sinkronisasi berjalan otomatis tanpa menggunakan provisi sesuai permintaan atau memulai ulang proses. Mengubah nama objek AD (CN) berbeda dari mengubah nama tampilannya.
+
+Untuk menguji penetapan grup, gunakan anggota langsung grup yang tidak memiliki penetapan langsung ke aplikasi. Pastikan akun dibuat setelah pengguna ditambahkan dan status akun berubah sesuai harapan setelah pengguna dikeluarkan.
+
+**Restart provisioning** meminta siklus awal baru dan mengevaluasi ulang objek dalam cakupan. Perintah ini bukan pengujian satu pengguna dan belum tentu dijalankan segera. Tautan antara objek sumber dan tujuan tetap dipertahankan. Jika detail siklus baru belum muncul di ringkasan, periksa **Provisioning logs** sebelum memulai ulang. Lihat <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#provisioning-cycles-initial-and-incremental" target="_blank" rel="noopener noreferrer">dokumentasi Microsoft tentang siklus provisi</a>.
+
+Di pengaturan provisi, tentukan alamat email untuk pemberitahuan kegagalan dan ambang penghapusan tidak disengaja yang sesuai dengan jumlah pengguna yang ditetapkan.
+
+## 10. Pemecahan masalah
+
+Buka **Provisioning logs**, pilih peristiwa yang gagal, lalu lihat **Troubleshooting & Recommendations**.
+
+<AccordionGroup>
+
+<Accordion title="Koneksi gagal dengan invalid_client atau HTTP 401">
+
+Periksa Client ID dan Client Secret aplikasi DingTalk serta pengaturan koneksi pada bagian 5.
+
+</Accordion>
+
+<Accordion title="HTTP 403">
+
+Periksa semua izin dan cakupan **All employees** pada bagian 3. Jika masalah berlanjut, hubungi dukungan DingTalk untuk mengonfirmasi kelayakan organisasi.
+
+</Accordion>
+
+<Accordion title="externalId tidak dapat dipilih">
+
+Edit baris pemetaan yang sudah menargetkan externalId.
+
+</Accordion>
+
+<Accordion title="HTTP 400 karena atribut tidak didukung">
+
+Bandingkan pemetaan dengan bagian 7 dan hapus bidang yang tidak didukung.
+
+</Accordion>
+
+<Accordion title="HTTP 400 karena ID masuk tidak valid">
+
+Minta administrator DingTalk memeriksa apakah kebijakan ID masuk organisasi menerima UPN pengguna.
+
+</Accordion>
+
+<Accordion title="HTTP 409 karena pengguna sudah ada">
+
+Periksa apakah ada karyawan dengan UserID atau ID masuk yang sama. Verifikasi kecocokan akun sebelum mencoba lagi.
+
+</Accordion>
+
+<Accordion title="Kuota akun atau batas anggota terlampaui">
+
+Minta administrator DingTalk memeriksa kuota akun perusahaan yang berlaku beserta penggunaannya. Pastikan kuota efektif sudah mencakup kapasitas yang dibeli.
+
+</Accordion>
+
+<Accordion title="HTTP 429">
+
+Penyebabnya bisa berupa pembatasan laju atau operasi tulis provisi lain yang sedang berlangsung untuk organisasi yang sama. Tunggu Entra mencoba lagi dan hindari memulai beberapa tugas manual secara bersamaan.
+
+</Accordion>
+
+<Accordion title="HTTP 503 / Service Temporarily Unavailable">
+
+Layanan mungkin mengalami gangguan atau operasi ditolak oleh sistem tujuan, misalnya karena kuota akun habis. Jika terus gagal, hubungi dukungan untuk memastikan penyebabnya sebelum memulai ulang provisi.
+
+</Accordion>
+
+<Accordion title="Pengguna dilewati dengan pesan NotEffectivelyEntitled">
+
+Periksa penetapan aplikasi di **Users and groups** atau keanggotaan langsung di grup yang ditetapkan. Pengguna yang lolos filter atribut tetap memerlukan penetapan aplikasi.
+
+</Accordion>
+
+<Accordion title="Nama uji masih muncul pada data karyawan">
+
+Periksa displayName di Entra dan pemetaannya. Perbarui direktori sumber dan tunggu provisi berjalan. Mengubah CN di AD saja mungkin tidak memperbarui displayName.
+
+</Accordion>
+
+<Accordion title="Uji sesuai permintaan berhasil, tetapi perubahan tidak disinkronkan">
+
+Pastikan provisi sudah dimulai, pengguna telah ditetapkan dan termasuk dalam cakupan, serta siklus terbaru telah selesai.
+
+</Accordion>
+
+<Accordion title="Pengguna dari AD tidak dapat dipilih atau tab Groups tidak muncul di panduan cakupan">
+
+Buka **Enterprise applications → DingTalk SCIM → Users and groups → Add user/group**. Untuk penetapan grup, periksa juga lisensi P1/P2.
+
+</Accordion>
+
+<Accordion title="Provisi grup gagal">
+
+Nonaktifkan sinkronisasi grup seperti dijelaskan pada bagian 6.
+
+</Accordion>
+
+<Accordion title="Discover identities gagal">
+
+Integrasi ini tidak mendukung penemuan identitas di seluruh direktori. Gunakan alur provisi berdasarkan penetapan aplikasi dalam panduan ini.
+
+</Accordion>
+
+</AccordionGroup>
+
+Saat menghubungi dukungan, sertakan waktu kegagalan beserta zona waktu, UPN pengguna yang terdampak, kode kesalahan, dan detailnya. Jangan sertakan Client Secret atau token akses. Jika permintaan pembuatan akun mencapai batas waktu, periksa apakah karyawan sudah dibuat sebelum mencoba lagi secara manual.

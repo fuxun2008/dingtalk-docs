@@ -1,0 +1,384 @@
+---
+title: "DingTalk 向け Microsoft Entra ID ユーザー プロビジョニングの構成"
+sidebarTitle: "Microsoft Entra ID ユーザー プロビジョニング（SCIM）"
+description: "Microsoft Entra ID から DingTalk への SCIM プロビジョニングを構成してテストし、従業員アカウントの作成、更新、無効化を自動化します。"
+---
+
+## 1. 概要
+
+SCIM を利用すると、Microsoft Entra ID のユーザー情報を DingTalk に自動的に作成・更新できるほか、アカウントの有効化や無効化といった状態管理も行えます。本記事では、このような一連のアカウント ライフサイクルの同期を「プロビジョニング」と呼びます。
+
+同期の方向は **Microsoft Entra ID → DingTalk Global** の一方向です。同期対象の各項目については、必ず Entra 側を正（マスター）として扱ってください。DingTalk 側で加えた変更は Entra には反映されず、後続のプロビジョニング処理によって上書きされる場合があります。
+
+本連携でサポートされるのはユーザー（**Users**）のみで、グループおよび部門の同期には対応していません。新しく追加されたメンバーは、既定で組織のルート部門に配属されます。部門の割り当ては DingTalk 側で自由に管理でき、以降のプロフィール同期によって所属が変わることはありません。
+
+<Note>
+シングルサインオン（SSO）は別途設定が必要です。メンバーにアカウントの利用を案内する前に、DingTalk の管理者とログイン方法を確認してください。
+</Note>
+
+## 2. 事前に必要なもの
+
+以下を準備してください。
+
+- エンタープライズ アプリケーションのプロビジョニングを構成する権限を持つ Microsoft Entra の管理者アカウント（例: **Application Administrator**）、および使用するプロビジョニング機能に必要なライセンス。
+- DingTalk の組織およびアプリケーション構成に対する管理者権限。
+- SCIM による接続と企業アカウント作成の条件を満たす DingTalk Global の組織、および利用可能なアカウント容量。条件の確認が必要な場合は、DingTalk サポートまでお問い合わせください。
+- 組織の DingTalk ログイン ID ポリシーに適合するユーザー プリンシパル名（UPN）。
+- 設定を検証するためのテスト ユーザー 1 名（本番のユーザーを割り当てる前に動作を確認します）。
+
+<Warning>
+対象ユーザーがすでに DingTalk に存在する場合は、プロビジョニングを開始する前にアカウントの対応関係を確認してください。本記事では、Entra の Object ID を DingTalk 側のメンバー UserID と突き合わせて同一人物を判定します。この構成では、UserID が異なる既存アカウントが自動的に紐付けられることはありません。既存アカウントとの対応づけが必要な場合は、DingTalk サポートにご相談ください。
+</Warning>
+
+## 3. DingTalk アプリケーションの準備
+
+<Steps>
+
+<Step title="組織のアプリケーションを開く">
+
+<a href="https://open-dev.dingtalk.io/" target="_blank" rel="noopener noreferrer">DingTalk 開発者プラットフォーム</a>にログインします。
+
+対象の組織を選択し、エンタープライズ アプリケーションを作成または開きます。
+
+</Step>
+
+<Step title="アプリケーションの資格情報を取得する">
+
+アプリケーションの **Client ID / AppKey** および **Client Secret / AppSecret** を取得します。これらは第 5 節で Entra 側に入力します。
+
+</Step>
+
+<Step title="アドレス帳へのアクセスを許可する">
+
+権限管理で、通讯录（アドレス帳）の権限範囲を「**全部员工（全メンバー）**」に設定します。
+
+次の表に示す 3 つの権限を有効にします。
+
+| 必要な機能 | 権限コード |
+|---------------|---------------|
+| ユーザー情報の読み取り | `qyapi_get_member` |
+| メンバーの作成・更新・削除 | `qyapi_manage_addresslist` |
+| アカウント状態の確認と有効化/無効化 | `Contact.OrgAccountSecurity.ReadWrite` |
+
+</Step>
+
+</Steps>
+
+ユーザーの読み取り時にも、アカウントの active 状態を取得して返すために `Contact.OrgAccountSecurity.ReadWrite` が必要です。
+
+DingTalk アプリケーションの「**全部员工**」権限範囲は、アドレス帳へのアクセスを許可するためのものです。実際にどの Entra ユーザーを同期するかは、第 6 節で個別に設定します。
+
+<Warning>
+Client Secret は厳重に管理してください。スクリーンショットやサポート依頼に含めないでください。
+</Warning>
+
+## 4. Microsoft Entra エンタープライズ アプリケーションの作成
+
+<a href="https://entra.microsoft.com/" target="_blank" rel="noopener noreferrer">Microsoft Entra 管理センター</a>で次の操作を行います。
+
+<Steps>
+
+<Step title="独自のアプリケーションを作成する">
+
+**Entra ID → Enterprise applications → New application** の順に開きます。
+
+**Create your own application** を選択します。
+
+アプリケーション名に **DingTalk SCIM** と入力します。
+
+</Step>
+
+<Step title="非ギャラリー アプリケーションを選ぶ">
+
+**Integrate any other application you don't find in the gallery (Non-gallery)** を選択します。
+
+アプリケーションを作成して開き、以降の設定に進みます。
+
+</Step>
+
+</Steps>
+
+本記事の以降の手順では、ここで作成した非ギャラリー アプリケーションを使用します。
+
+## 5. Entra と DingTalk の接続
+
+<Steps>
+
+<Step title="接続情報を入力する">
+
+**Provisioning → New configuration** を開き、次の値を入力します。
+
+| 項目 | 入力値 |
+|------|---------|
+| Authentication method | **OAuth2 client credentials grant** |
+| Tenant URL | `https://api.dingtalk.io/scim/v2` |
+| OAuth token endpoint | `https://api.dingtalk.io/scim/oauth2/token` |
+| Client identifier | DingTalk アプリケーションの **Client ID / AppKey** |
+| Client secret | DingTalk アプリケーションの **Client Secret / AppSecret** |
+| How credentials are sent | **Header** |
+| Scope | 空欄のまま |
+
+</Step>
+
+<Step title="接続をテストして保存する">
+
+画面に **Test Connection** が用意されている場合は、先に接続テストを実行してから **Create** または **Save** をクリックしてください。アクセス トークンの取得と更新は Entra が自動的に行うため、トークンを手動でコピーする必要はありません。詳細は Microsoft の<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups#oauth-20-client-credentials-grant-flow" target="_blank" rel="noopener noreferrer">クライアント資格情報の構成ガイド</a>を参照してください。
+
+古い画面で新しい管理者資格情報エクスペリエンスへの切り替えを求められた場合は、そのリンクに従って接続を構成してください。Microsoft による画面更新に伴い、表示される項目名が異なる場合があります。
+
+</Step>
+
+</Steps>
+
+## 6. 同期対象のユーザーとグループの割り当て
+
+**Enterprise applications → DingTalk SCIM → Users and groups** で、アプリケーションへの割り当てを管理します。
+
+<Steps>
+
+<Step title="プロビジョニングの範囲を設定する">
+
+プロビジョニングの範囲設定で **Sync only assigned users and groups** を選択します。User の同期は有効のまま、Group の同期は無効にします。
+
+</Step>
+
+<Step title="テスト ユーザーまたはセキュリティ グループを割り当てる">
+
+アプリケーションの **Users and groups** ページを開き、**Add user/group** を選択します。
+
+テスト ユーザー、またはテスト ユーザーを含むセキュリティ グループを選択します。選択内容を確認し、アプリケーション ロールの選択を求められた場合は適切なロールを選び、**Assign** をクリックして割り当てを完了します。
+
+ユーザーまたはグループがアプリケーションの割り当て一覧に表示されることを確認します。
+
+</Step>
+
+<Step title="スコープ フィルターを確認する">
+
+特に制限が必要ない場合は、属性ベースの **Scoping filters（スコープ フィルター）** は空のままで問題ありません。フィルターを構成した場合、ユーザーはその条件も満たしている必要があります。
+
+従来の画面では、**Mappings → Provision Microsoft Entra ID Groups → Enabled = No** として Group のプロビジョニングを無効化し、保存します。新しい画面では、この設定は <a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/customize-application-attributes#editing-group-attribute-mappings" target="_blank" rel="noopener noreferrer">Scoping filters</a> の配下に配置されています。
+
+</Step>
+
+</Steps>
+
+### グループを使ったユーザーの選択
+
+グループによる割り当てには **Microsoft Entra ID P1 または P2** が必要です。セキュリティが有効なグループを使用してください。対象となるのはグループの直接メンバーのみで、入れ子になったサブグループのメンバーは自動的には含まれません。Group のプロビジョニングを無効のままでも、グループ経由で同期するユーザーを選択することは可能です。グループ自体が DingTalk の部門やチャット グループとして作成されることはありません。
+
+<Warning>
+メンバーの変更は、後続のプロビジョニング サイクルで処理されます。グループから外れたユーザーは、他の割り当てによって同期範囲に残らない場合、プロビジョニングの構成に応じてアカウントが無効化されることがあります。ユーザーがアプリケーションに直接割り当てられている場合は、グループから外れてもその直接割り当ては維持されます。詳細は Microsoft の<a href="https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal" target="_blank" rel="noopener noreferrer">アプリケーション割り当てガイド</a>および<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">プロビジョニング範囲のドキュメント</a>を参照してください。
+</Warning>
+
+動的メンバーシップのセキュリティ グループも利用できます。この場合は、Entra によるルールの評価が完了し、ユーザーがグループのメンバー一覧に表示されたことを確認してから検証してください。動的グループでは入れ子のグループは自動的に展開されません。詳細は Microsoft の<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#scoping" target="_blank" rel="noopener noreferrer">プロビジョニング範囲のドキュメント</a>を参照してください。
+
+### オンプレミス Active Directory から同期されたユーザー
+
+**Cloud Sync** 経由で Entra に同期されたユーザーについては、本連携で SCIM のオンデマンド作成が機能することを検証済みです。まず対象ユーザーが Entra に存在することを確認し、その上でアプリケーションの **Users and groups** ページからユーザーまたはそのグループを割り当ててください。
+
+ポータルの一部の画面では、**Scoping filters** ウィザード内に別のユーザー選択画面が用意されています。そこで「**Directory synced objects are not allowed**」という表示が出る、または **Users** タブしかない場合は、上記のアプリケーション割り当てページを使用してください。この選択画面のメッセージは、SCIM が AD 同期ユーザーをサポートしていないことを意味するものではありません。
+
+## 7. ユーザー属性マッピングの構成
+
+**Attribute mapping → Users** を開き、次のマッピングを構成します。既定で存在するその他のマッピングは削除してください。
+
+| Entra 側の属性 | SCIM 側の属性 | マッピングの種類 | Match objects using this attribute | Apply this mapping |
+|------------------|-----------------|------------------------|----------------------------------|------------------|
+| `objectId` | `externalId` | Direct | **Yes; matching precedence 1** | Always |
+| `userPrincipalName` | `userName` | Direct | No | Always |
+| `displayName` | `displayName` | Direct | No | Always |
+| `mail` | `emails[type eq "work"].value` | Direct（省略可） | No | Always |
+| `jobTitle` | `title` | Direct（省略可） | No | Always |
+| 下記のライフサイクル式 | `active` | Expression | No | Always |
+
+active には、次のライフサイクル式を使用します。
+
+```text
+Switch([IsSoftDeleted], , "False", "True", "True", "False")
+```
+
+このマッピングにより、Entra のプロビジョニング ライフサイクルに連動して DingTalk アカウントの有効/無効が制御されます。本番展開の前に、組織で必要なアカウント無効化および再有効化のシナリオを必ず確認してください。また、Entra の **Block sign-in（サインイン禁止）** の変更を DingTalk アカウントの無効化に反映させたい場合は、その動作を個別に検証してください。この式で実現されるものと想定してはいけません。
+
+### UPN は一致している必要がありますか？
+
+オンプレミス AD の UPN と、同期後の Entra の UPN は完全に一致している必要はありません。本ガイドでは、DingTalk のログイン ID には **Entra 上の実際の userPrincipalName** を使用し、同一人物の判定には objectId を使用します。まず Entra のユーザー詳細で UPN を確認してください。Entra に表示されるのがテナントの onmicrosoft.com サフィックス付きの値であれば、その値がマッピングに従って DingTalk に送信されます。そのログイン ID を許可するかどうかは、DingTalk 側の組織ポリシーによって決まります。
+
+### マッピングに関する補足
+
+- **ID の照合**：objectId → externalId で従業員を識別します。この値は DingTalk のメンバー UserID として書き込まれ、従業員番号ではなく、作成後の変更もできません。mailNickname ではなく objectId を使用してください。
+- **ログイン名**：userPrincipalName → userName が DingTalk のログイン ID を設定します。小文字で保存され、組織のログイン ID ポリシーの範囲内で更新できます。
+- **氏名と役職**：displayName が氏名を、title が役職を更新します。
+- **メール アドレス**：勤務先メール アドレスは、従業員の連絡先メール アドレスとして更新されます。企業メールボックスの作成や変更は行われず、メールでのサインインが有効になるわけでもありません。連絡先メール アドレスはログイン ID と異なっていてもかまいません。メール サインインや SSO が必要な場合は、別途構成と検証を行ってください。勤務先メール アドレスは 1 件のみサポートされます。エディターに `emails[type eq "work"].type` のマッピング行が個別にある場合は、定数 work に設定してください。
+- **リソース ID**：id へのマッピングは追加しないでください。この値は DingTalk 側で自動的に付与されます。
+
+構造化された氏名フィールド（name.givenName、name.familyName、name.formatted）、部門、上司、従業員番号、電話番号、住所、パスワードなど、サポートされないマッピングは削除してください。サポート対象外の属性は拒否され、通常は HTTP 400 が返されます。「フィールドを送信した」ことは「フィールドが同期された」ことを意味しない点に注意してください。
+
+マッピング追加時に externalId を選択できない場合は、すでに作成されている対象属性が externalId の行を探して、その行を編集してください。ユーザーがすでにプロビジョニングされている状態で ID のマッピングを変更する場合は、事前に既存アカウントの対応関係を確認してください。
+
+## 8. プロビジョニングのテスト
+
+<Steps>
+
+<Step title="テスト ユーザーを 1 人プロビジョニングする">
+
+**Provision on demand** を開き、割り当て済みのテスト ユーザーを選択します。
+
+プロビジョニングを実行し、最後のアクションが成功することを確認します。
+
+DingTalk 側で、メンバーの氏名、ログイン ID、UserID、アカウントの状態、ルート部門への配属を確認します。
+
+</Step>
+
+<Step title="同じメンバーの情報が更新されることを確認する">
+
+元のディレクトリで表示名または役職を変更し、その変更が Entra に反映された後で、もう一度プロビジョニングを実行します。AD 管理のユーザーの場合は AD 側で変更し、AD から Entra への同期の完了を待ってください。更新先が同一の DingTalk メンバーであることを確認します。
+
+</Step>
+
+<Step title="アカウントの無効化と再有効化をテストする">
+
+割り当て範囲を拡大する前に、破棄可能なテスト アカウントを使って、必要なプロビジョニング解除（Deprovisioning）と再有効化のシナリオを確認します。
+
+</Step>
+
+</Steps>
+
+本連携では Group のプロビジョニングが無効化されているため、オンデマンド テストでは個別のユーザーを指定してください。エンタープライズ アプリケーションへのグループ割り当ては、そのメンバーであるユーザーを選択するためのものであり、SCIM でグループが作成されるわけではありません。
+
+SCIM ではパスワードは送信されません。テスト ユーザーが、組織で定めたログイン方法でサインインできることを確認してください。
+
+## 9. 自動プロビジョニングの開始
+
+テストが成功したら、次の手順に進みます。
+
+<Steps>
+
+<Step title="プロビジョニングを開始する">
+
+プロビジョニングの **Overview** ページに戻ります。
+
+**Start provisioning** を選択します。従来の画面では、**Provisioning Status** を **On** に設定して保存します。
+
+</Step>
+
+<Step title="初回サイクルを確認して割り当てを拡大する">
+
+**Provisioning logs** で、初回サイクルが正常に完了したことを確認します。
+
+**Users and groups** から、残りのユーザーまたはセキュリティ グループを割り当てます。
+
+</Step>
+
+</Steps>
+
+オンデマンド プロビジョニングを実行しても、自動同期は開始されません。開始後、初回サイクルと増分サイクルは Entra が実行します。増分サイクルの間隔は通常 40 分程度のため、変更が直ちに反映されるわけではありません。詳細は Microsoft の<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/configure-automatic-user-provisioning-portal" target="_blank" rel="noopener noreferrer">自動プロビジョニング ガイド</a>を参照してください。
+
+### 定期同期の確認
+
+テスト アカウントを使い、元のディレクトリで **displayName** を変更します。AD 管理のユーザーの場合は、まず新しい値が Entra に同期されたことを確認してから、DingTalk 側のメンバー氏名とプロビジョニング ログを確認します。この検証中は、2 つの同期ジョブが自動で実行されるのを待ち、オンデマンド プロビジョニングや再開ボタンは使用しないでください。なお、AD のオブジェクト名（CN）の変更と、表示名の変更は別の操作です。
+
+グループを使ったテストでは、割り当て済みグループの直接メンバーであり、かつアプリケーションに個別の直接割り当てがないテスト ユーザーを使用してください。グループへの追加時にアカウントが作成されること、およびグループからの削除時にアカウント状態が想定どおり変化することを確認します。
+
+**Restart provisioning（プロビジョニングの再開）** は、構成済みの範囲でオブジェクトを再評価する新しい初期サイクルを要求するものであり、単一ユーザーのテストでも、即時実行の保証もありません。既存のソースとターゲットの紐付けは維持されます。Overview に新しいサイクルの情報がまだ表示されていない場合は、再開を繰り返す前に **Provisioning logs** を確認してください。詳細は Microsoft の<a href="https://learn.microsoft.com/en-us/entra/identity/app-provisioning/how-provisioning-works#provisioning-cycles-initial-and-incremental" target="_blank" rel="noopener noreferrer">プロビジョニング サイクルのドキュメント</a>を参照してください。
+
+プロビジョニング設定では、失敗時の通知メール アドレスと、割り当て人数に見合った誤削除防止のしきい値を構成してください。
+
+## 10. トラブルシューティング
+
+**Provisioning logs** を開き、失敗したイベントを選択して、**Troubleshooting & Recommendations** を確認します。
+
+<AccordionGroup>
+
+<Accordion title="接続が invalid_client または HTTP 401 で失敗する">
+
+DingTalk アプリケーションの Client ID と Client Secret、および第 5 節の接続設定を確認してください。
+
+</Accordion>
+
+<Accordion title="HTTP 403">
+
+第 3 節に記載した必要な権限と「全部员工」権限範囲を確認してください。解決しない場合は、DingTalk サポートに組織の利用条件の確認をご依頼ください。
+
+</Accordion>
+
+<Accordion title="externalId がグレーアウトして選択できない">
+
+すでに対象属性が externalId になっている既存のマッピング行を編集してください。
+
+</Accordion>
+
+<Accordion title="HTTP 400：サポート対象外の属性">
+
+第 7 節とマッピングを照合し、サポート対象外のフィールドを削除してください。
+
+</Accordion>
+
+<Accordion title="HTTP 400：ログイン ID が無効">
+
+DingTalk の管理者に、組織のログイン ID ポリシーでそのユーザーの UPN が許可されるかどうかを確認してもらってください。
+
+</Accordion>
+
+<Accordion title="HTTP 409：ユーザーが既に存在する">
+
+同じ UserID またはログイン ID のメンバーが既に存在していないか確認してください。再試行の前に、アカウントの対応関係を確認してください。
+
+</Accordion>
+
+<Accordion title="アカウント容量またはメンバー数の上限エラー">
+
+DingTalk の管理者に、実効的な企業アカウント容量と現在の使用数を確認してもらってください。購入した容量が実効的な割り当てに反映されているかも併せて確認してください。
+
+</Accordion>
+
+<Accordion title="HTTP 429">
+
+レート制限、または同じ組織で別のプロビジョニング書き込みが進行中の可能性があります。Entra の自動再試行を待ち、複数の手動タスクを同時に繰り返し開始しないでください。
+
+</Accordion>
+
+<Accordion title="HTTP 503 / Service Temporarily Unavailable">
+
+サービス障害のほか、アカウント容量不足など下流側の業務拒否の可能性もあります。失敗が続く場合は、プロビジョニングの再開を繰り返すのではなく、サポートにお問い合わせのうえ原因を確認してください。
+
+</Accordion>
+
+<Accordion title="ユーザーが NotEffectivelyEntitled でスキップされる">
+
+Users and groups での割り当てが完了しているか、または割り当て済みグループの直接メンバーかを確認してください。属性ベースのスコープ チェックに合格していても、アプリケーションへの割り当ては別途必要です。
+
+</Accordion>
+
+<Accordion title="メンバーの氏名がテスト用の名前のまま更新されない">
+
+Entra の displayName とそのマッピングを確認してください。元のディレクトリで氏名を更新し、プロビジョニングの実行を待ってください。AD の CN の変更だけでは displayName は更新されない場合があります。
+
+</Accordion>
+
+<Accordion title="オンデマンド テストは成功するが、変更が自動同期されない">
+
+プロビジョニングが開始済みで、ユーザーが割り当て済みかつ範囲内であること、最新のサイクルが完了していることを確認してください。
+
+</Accordion>
+
+<Accordion title="スコープ ウィザードで AD 同期ユーザーが選択できない、または Groups タブがない">
+
+**Enterprise applications → DingTalk SCIM → Users and groups → Add user/group** を使用してください。グループ割り当てでは、P1/P2 ライセンスの確認も必要です。
+
+</Accordion>
+
+<Accordion title="Group のプロビジョニングに失敗する">
+
+第 6 節の説明に従って、Group の同期を無効化してください。
+
+</Accordion>
+
+<Accordion title="Discover identities に失敗する">
+
+本連携ではディレクトリ全体の検出（フル ディスカバリー）はサポートされていません。本記事で説明している、アプリケーション割り当てに基づくプロビジョニング フローを使用してください。
+
+</Accordion>
+
+</AccordionGroup>
+
+サポートにお問い合わせいただく際は、失敗日時とタイムゾーン、対象ユーザーの UPN、エラー コード、およびエラーの詳細をお知らせください。Client Secret やアクセス トークンは送付しないでください。作成リクエストがタイムアウトした場合は、手動で再試行する前に、対象のメンバーがすでに存在していないか確認してください。
