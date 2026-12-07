@@ -81,7 +81,6 @@ The technical architecture of this solution includes the following core componen
 - **App preparation:** Complete the [App creation and configuration](/open/dingstart/create-application) process and obtain the client ID and Client Secret.
 - **Permission requirements:** Have DingTalk Organization Admin or Sub Admin permissions, and apply for the following API permissions:
 
-  - `Workflow.Form.Write` (workflow template write permission)
   - `Workflow.Form.Read` (workflow template read permission)
   - `Workflow.Instance.Write` (workflow instance write permission)
   - `Workflow.Instance.Read` (workflow instance read permission)
@@ -98,7 +97,8 @@ Step 3: Obtain the App access credential. See [Obtain the Access Token of an Int
 
 Step 4: Call the OA Approval APIs:
 
-1. Call the new Server API [Create or Update an Approval Form Template](/open/development/create-an-approval-form-template) to get the unique template code `processCode`.
+1. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
+
 2. After creating multiple approval form templates, call the new Server API [Get All Manageable Forms for the Current Organization](/open/development/get-all-manageable-forms-for-the-current-enterprise) to get all approval forms the user can manage in the current organization. The user specified by userId must have OA Approval permissions for the organization.
 3. After creating multiple approval form templates, call the new Server API [Get the List of Approval Forms Visible to a Specified User](/open/development/obtains-a-list-of-approval-forms-visible-to-the-specified) to get the approval forms visible to that user.
 4. Call the new Server API [Create an Approval Instance](/open/development/create-an-approval-instance) with the template code `processCode` to create an approval instance and get its `instanceId`.
@@ -123,7 +123,6 @@ Step 4: Call the OA Approval APIs:
 1. On the App details page, click **Manage permissions**.
 2. Enter the following permission identifiers in the permission search box and apply for them:
 
-   - `Workflow.Form.Write` (workflow template write permission): Creates or updates approval form templates.
    - `Workflow.Form.Read` (workflow template read permission): Gets manageable organization forms and user-visible form lists.
    - `Workflow.Instance.Write` (workflow instance write permission): Creates approval instances.
    - `Workflow.Instance.Read` (workflow instance read permission): Gets users' pending approval counts.
@@ -140,13 +139,13 @@ Use the Client ID and Client Secret from Step 1 to obtain the App access credent
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -158,211 +157,8 @@ public void getAccessToken() throws Exception {
 
 ### Step 4: Call the Core APIs
 
-1. Create or update an approval form template: Call the new Server API [Create or Update an Approval Form Template](/open/development/create-an-approval-form-template) to get the unique template code `processCode`.
+1. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 
-### Note
-
-   If you did not save the `processCode` returned by the API, look it up as described in [processCode](/open/development/workflow-overview).
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. Single-line text control
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("Enter")
-                   .setLabel("Customer Name")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. Multi-line text control
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("Enter")
-                   .setLabel("Customer Description")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           //3. Multiselect control
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("Important");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("Normal");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("Customer Tags")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           //4. Date range control
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"Customer Intent Start Time\",\"Customer Intent End Time\"]")
-                   .setUnit("Hours")
-                   .setPlaceholder("Select a time")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           //5. Detail control
-           // Statistics for detail child controls
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Number Input");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Amount (CNY)");
-
-           // Detail child controls
-           //5.1 Detail single-line text field
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("Name");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           //5.2 Detail amount field
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("Unit Price (CNY)");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           //5.3 Detail number field
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Quantity");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           //5.4 Formula component
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Total")
-                   .setPlaceholder("Calculated automatically")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("Details")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. Contact control
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("Contact")
-                   .setPlaceholder("Select a contact")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. Department control
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("Contact Department")
-                   .setPlaceholder("Select a department")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. Province/city/district control
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("Customer Address")
-                   .setPlaceholder("Select")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           //9. Single-select control
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("Urgent");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("Normal");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("Approval Request Status")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("Customer Form")
-                   .setDescription("Customer Form")
-                   // If processCode is set, the template is updated; if not, a new template is created. This example creates a template.
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err contains code and message attributes to help locate the issue
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err contains code and message attributes to help locate the issue
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### Request Parameters
-
-   - `name`: The name of the approval form.
-   - `description`: The description of the form.
-
-### Response Fields
-
-   - `processCode`: The unique code of the approval form template.
 2. **Get all manageable forms for the current organization**: After creating multiple approval form templates, call the new Server API [Get All Manageable Forms for the Current Organization](/open/development/get-all-manageable-forms-for-the-current-enterprise) to get all approval forms the user can manage in the current organization.
 
 ### Note
@@ -373,7 +169,7 @@ public void getAccessToken() throws Exception {
    public void processManagementTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders getManageProcessByStaffIdHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders();
            getManageProcessByStaffIdHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -412,7 +208,7 @@ public void getAccessToken() throws Exception {
    public void processUserVisibilitieTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders listUserVisibleBpmsProcessesHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders();
            listUserVisibleBpmsProcessesHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -453,7 +249,7 @@ public void getAccessToken() throws Exception {
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -597,7 +393,7 @@ public void getAccessToken() throws Exception {
    public void processInstanceIdsQuery() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders();
            listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -646,7 +442,7 @@ public void getAccessToken() throws Exception {
    public void processTodoTasksNumbers() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders getUserTodoTaskSumHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders();
            getUserTodoTaskSumHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -683,7 +479,7 @@ public void getAccessToken() throws Exception {
 ### Implementation Checklist
 
 - ✅ The App is created, and the Client ID and Client Secret are obtained.
-- ✅ The `Workflow.Form.Write`, `Workflow.Form.Read`, `Workflow.Instance.Write`, and `Workflow.Instance.Read` permissions are granted.
+- ✅ Grant the permissions listed for each API used in this workflow.
 - ✅ The access token is obtained, and the caching strategy is configured.
 - ✅ The API call to get manageable organization forms succeeds.
 - ✅ The API call to get user-visible forms succeeds.

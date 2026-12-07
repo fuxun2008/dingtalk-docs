@@ -110,7 +110,6 @@ The technical architecture of this solution includes the following core componen
 - **App preparation:** Complete the [App creation and configuration](/open/dingstart/create-application) process and obtain the client ID and Client Secret.
 - **Permission requirements:** Have DingTalk Organization Admin or Sub Admin permissions, and apply for the following API permissions:
 
-  - `Workflow.Form.Write` (workflow template write permission)
   - `Workflow.Instance.Write` (approval instance write permission)
   - `Workflow.Instance.Read` (approval instance read permission)
 - **Development environment:** Install a Java development environment (JDK 1.6 or later) and the Maven build tool.
@@ -128,10 +127,8 @@ Step 4: Call the OA Approval APIs and Client-side JSAPIs:
 
 1. Call the Server API [Obtain Approval Drive Space Information](/open/development/obtains-the-information-about-approval-nail-disk) to get the approval Drive space `spaceId`.
 2. Call the Client-side JSAPI for uploading attachments to Drive or selecting files from Drive to get the basic file information.
-3. Get the unique template code `processCode`.
+3. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 
-   - Open the approval template in the [DingTalk Admin Console](https://oa.dingtalk.io/index.htm?lang=en_US#/microApp/microAppListNew) under OA Approval to get it.
-   - Call the Server API [Create or Update an Approval Form Template](/open/development/create-an-approval-form-template) to create an approval template and get the `processCode`.
 4. Call the Server API [Create an Approval Instance](/open/development/create-an-approval-instance) to initiate an approval and get the approval instance `instanceId`.
 5. Using the approval instance `instanceId`, call the Server API [Obtain the Details of a Single Approval Instance](/open/development/obtains-the-details-of-a-single-approval-instance-pop) to get the `fileId` from the approval instance details.
 6. Perform approval attachment actions:
@@ -163,7 +160,6 @@ Step 4: Call the OA Approval APIs and Client-side JSAPIs:
 1. On the App details page, click **Manage permissions**.
 2. Enter the following permission identifiers in the permission search box and apply for them:
 
-   - `Workflow.Form.Write` (workflow template write permission): Used to create and update approval form templates
    - `Workflow.Instance.Write` (approval instance write permission): Used to initiate and execute approval instances
    - `Workflow.Instance.Read` (approval instance read permission): Used to query approval instance details
 
@@ -179,13 +175,13 @@ Use the Client ID and Client Secret from Step 1 to obtain the App access credent
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -203,7 +199,7 @@ public void getAccessToken() throws Exception {
    public void ProcessSpaceInfo() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders getAttachmentSpaceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders();
            getAttachmentSpaceHeaders.xAcsDingtalkAccessToken ="accessToken";
@@ -243,71 +239,15 @@ public void getAccessToken() throws Exception {
 ### Important
 
    Before calling this method, call [Obtain Approval Drive Space Information](/open/development/obtains-the-information-about-approval-nail-disk) to complete authorization.
-3. **Get the approval template code** `processCode`: Use either of the following methods to get the unique template code `processCode`:
+3. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 
-   - **Method 1:** Open the approval template in the [DingTalk Admin Console](https://aflow.dingtalk.io/dingtalk/web/query/dashboard?dinghash=aflowSetting#/aflowSetting) under OA Approval to get it. For details, see the [processCode](/open/development/workflow-overview) description.
-   - **Method 2:** Call the Server API [Create or Update an Approval Form Template](/open/development/create-an-approval-form-template) to create an approval template and get the `processCode`.
-
-     ```java
-      public void createProcessTemplate() throws Exception {
-             Config config = new Config();
-             config.protocol = "https";
-             config.regionId = "central";
-             com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-             FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-             formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-             // 1. Single-line input component
-             FormComponentProps formComponentProps = new FormComponentProps()
-                     .setComponentId("DDAttachment-sys1001")
-                     .setLabel("Attachment");
-             FormComponent formComponent = new FormComponent()
-                     .setComponentType("DDAttachment")
-                     .setProps(formComponentProps);
-
-             FormCreateRequest formCreateRequest = new FormCreateRequest()
-                     .setName("Approval Attachment Form")
-                     .setDescription("Test approval attachment component")
-                     // If processCode is set, the template is updated; if not, a template is created. This example creates a template
-                     //.setProcessCode("PROC-42928B7C-****-****-****-B52B4E1702FC")
-                     .setFormComponents(java.util.Arrays.asList(
-                             formComponent
-                     ));
-             try {
-                 FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-                 System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-             } catch (TeaException err) {
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err contains code and message attributes to help locate the issue
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             } catch (Exception _err) {
-                 TeaException err = new TeaException(_err.getMessage(), _err);
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err contains code and message attributes to help locate the issue
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             }
-         }
-     ```
-
-### Request Parameters
-
-     - `name`: The approval form name.
-     - `formComponents`: The list of form components, including the attachment component type and attributes.
-
-### Response Fields
-
-     - `processCode`: The unique approval template code.
 4. **Create an approval instance:** Call the Server API [Create an Approval Instance](/open/development/create-an-approval-instance) to initiate an approval and get the approval instance `instanceId`.
 
    ```java
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -387,7 +327,7 @@ public void getAccessToken() throws Exception {
     public void processInstancesInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders getProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders();
            getProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -426,7 +366,7 @@ public void getAccessToken() throws Exception {
     public void spaceAuthDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders addApproveDentryAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders();
            addApproveDentryAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -473,7 +413,7 @@ public void getAccessToken() throws Exception {
    public void processFileDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders grantProcessInstanceForDownloadFileHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders();
            grantProcessInstanceForDownloadFileHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -482,7 +422,7 @@ public void getAccessToken() throws Exception {
                    .setFileId("68********11");
            try {
                GrantProcessInstanceForDownloadFileResponse grantProcessInstanceForDownloadFileResponse = client.grantProcessInstanceForDownloadFileWithOptions(grantProcessInstanceForDownloadFileRequest, grantProcessInstanceForDownloadFileHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(grantProcessInstanceForDownloadFileResponse.getBody()));
+               String downloadUri = grantProcessInstanceForDownloadFileResponse.getBody().getResult().getDownloadUri();
            } catch (TeaException err) {
                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
                    // err contains code and message attributes to help locate the issue
@@ -514,7 +454,7 @@ public void getAccessToken() throws Exception {
     public void authPreview() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders getSpaceWithDownloadAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders();
            getSpaceWithDownloadAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -562,7 +502,7 @@ public void getAccessToken() throws Exception {
 ### Implementation Checklist
 
 - ✅ App credentials obtained and configured.
-- ✅ API permissions Workflow.Form.Write, Workflow.Instance.Write, and Workflow.Instance.Read applied for.
+- ✅ Grant the permissions listed for each API used in this workflow.
 - ✅ Access token API call succeeds.
 - ✅ Approval Drive space spaceId obtained.
 - ✅ Attachment upload JSAPI call succeeds and returns fileId.

@@ -3,11 +3,14 @@ title: "承認インスタンスの取り消し"
 description: "進行中の承認インスタンスを ID で取り消すサーバー API です。操作者や終了時の備考を指定でき、必要な権限とエラーコードも確認できます。"
 ---
 
+<Warning>
+申請後、少なくとも15秒待ってください。直後に HTTP `400`、コード `820008` が返った場合は、メッセージと `requestid` を確認します。15秒経過後に詳細を再取得し、進行中で取り消し条件を満たす場合にのみ再試行します。他の原因でも同じコードが返ります。`isSystem` は明示してください。`remark` を指定しても操作履歴では空の場合があります。
+</Warning>
+
 この API を呼び出して、進行中の承認インスタンスを取り消します。
 
 ## API 呼び出し説明
 
-- 承認フローは、開始後 15 秒以内には取り消せません。
 - isSystem パラメータを false（指定した操作者による終了）に設定する場合は、申請者を指定して承認インスタンスを取り消してください。
 - この API で取り消せるのは進行中の承認インスタンスのみです。承認が完了した承認インスタンスは取り消せません。
 - この API を呼び出す前に、[DingTalk 管理コンソール](https://oa.dingtalk.io/?lang=ja_JP) > **ワークベンチ > アプリ管理 > OA承認アプリ** に移動し、**OA承認管理コンソール** を開きます。**テンプレート > 高度な設定 > 承認フォームを元に戻す/変更** で、**提出者による進行中の承認フォームの取り消しを許可** を選択してください。この設定を行わない場合、タスクを処理する権限がないため、呼び出しは `errcode:820008, success:false, errmsg:Approval system error` で失敗します。
@@ -34,7 +37,7 @@ description: "進行中の承認インスタンスを ID で取り消すサー�
 | 名前 | タイプ | 必須 | 説明 |
 | --- | --- | --- | --- |
 | processInstanceId | String | はい | 承認インスタンス ID です。   - [承認インスタンスを作成](/ja/open/development/create-an-approval-instance) API を呼び出して、`InstanceId` パラメータの値を取得します。 - [承認インスタンス ID のリストを取得](/ja/open/development/obtain-an-approval-list-of-instance-ids) API を呼び出して、`list` パラメータの値を取得します。 |
-| isSystem | Boolean | いいえ | システムによる操作かどうかを指定します。   - **true**：システムがインスタンスを直接終了します。 - **false**：指定した操作者がインスタンスを終了します（申請者を指定して取り消します）。 |
+| isSystem | Boolean | 明示して指定 | システムによる操作かどうかを指定します。   - **true**：システムがインスタンスを直接終了します。 - **false**：指定した操作者がインスタンスを終了します（申請者を指定して取り消します）。 |
 | remark | String | いいえ | 終了時の備考です。最大長：1,024 文字。 |
 | operatingUserId | String | いいえ | 操作者の userId です。      isSystem が false の場合は必須です（申請者を指定して取り消します）。 |
 
@@ -50,7 +53,7 @@ Content-Type:application/json
 
 {
   "processInstanceId" : "a171de6c-8bxxxx",
-  "isSystem" : true,
+  "isSystem" : false,
   "remark" : "終了時の備考です。",
   "operatingUserId" : "example-user-003"
 }
@@ -76,7 +79,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -87,7 +90,7 @@ public class Sample {
         terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = "<your access token>";
         com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest()
                 .setProcessInstanceId("a171de6c-8bxxxx")
-                .setIsSystem(true)
+                .setIsSystem(false)
                 .setRemark("終了時の備考です。")
                 .setOperatingUserId("example-user-003");
         try {
@@ -137,7 +140,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -149,7 +152,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='終了時の備考です。',
             operating_user_id='example-user-003'
         )
@@ -169,7 +172,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='終了時の備考です。',
             operating_user_id='example-user-003'
         )
@@ -211,7 +214,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -225,7 +228,7 @@ class Sample {
         $terminateProcessInstanceHeaders->xAcsDingtalkAccessToken = "<your access token>";
         $terminateProcessInstanceRequest = new TerminateProcessInstanceRequest([
             "processInstanceId" => "a171de6c-8bxxxx",
-            "isSystem" => true,
+            "isSystem" => false,
             "remark" => "終了時の備考です。",
             "operatingUserId" => "example-user-003"
         ]);
@@ -276,7 +279,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -292,7 +295,7 @@ func _main (args []*string) (_err error) {
   terminateProcessInstanceHeaders.XAcsDingtalkAccessToken = tea.String("<your access token>")
   terminateProcessInstanceRequest := &dingtalkworkflow_1_0.TerminateProcessInstanceRequest{
     ProcessInstanceId: tea.String("a171de6c-8bxxxx"),
-    IsSystem: tea.Bool(true),
+    IsSystem: tea.Bool(false),
     Remark: tea.String("終了時の備考です。"),
     OperatingUserId: tea.String("example-user-003"),
   }
@@ -353,7 +356,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -363,7 +366,7 @@ class Client {
     terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = '<your access token>';
     let terminateProcessInstanceRequest = new dingtalkworkflow_1_0.TerminateProcessInstanceRequest({
       processInstanceId: 'a171de6c-8bxxxx',
-      isSystem: true,
+      isSystem: false,
       remark: '終了時の備考です。',
       operatingUserId: 'example-user-003',
     });
@@ -417,7 +420,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -429,7 +432,7 @@ namespace AlibabaCloud.SDK.Sample
             AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest
             {
                 ProcessInstanceId = "a171de6c-8bxxxx",
-                IsSystem = true,
+                IsSystem = false,
                 Remark = "終了時の備考です。",
                 OperatingUserId = "example-user-003",
             };
@@ -491,7 +494,8 @@ Content-Type:application/json
 | 400 | invalidParameter | 承認インスタンスの取り消しでパラメータエラーが発生しました | 承認インスタンスの取り消しでパラメータエラーが発生しました |
 | 400 | userNotExist | ユーザーが存在しません | operatingUserId パラメータが正しいか確認してください。 |
 | 400 | aflowProcessInstNotExist | 承認インスタンスが存在しません | processInstanceId パラメータが正しいか確認してください。 |
-| 400 | aflowProcessInstStatusException | %s | 承認フォームのステータスが異常です。考えられる原因：提出後 15 秒以内のため承認フォームを撤回できない、または承認フォームがすでに終了している。 |
+| 400 | 820008 | 現在の状態では取り消せません。 | 申請から15秒未満、または別の承認システムエラーです。再試行前にメッセージとリクエスト ID を確認してください。 |
+| 400 | aflowProcessInstStatusException | 現在の状態では取り消せません。 | 承認フォームのステータスが異常です。考えられる原因：提出後 15 秒以内のため承認フォームを撤回できない、または承認フォームがすでに終了している。 |
 | 400 | invalidInstanceId | 承認インスタンス ID は空にできません | processInstanceId パラメータが正しいか確認してください。 |
 | 400 | invalidInstanceTerminateIsSystem | 承認インスタンスを取り消す際、システムによる操作かどうかを指定するパラメータは空にできません | 承認インスタンスを取り消す際、システムによる操作かどうかを指定するパラメータは空にできません。 |
 | 400 | invalidInstanceTerminateOperatingUserId | isSystem を false に設定して承認インスタンスを取り消す際、操作者の userId は空にできません | isSystem を false に設定して承認インスタンスを取り消す際、操作者の userId は空にできません。 |

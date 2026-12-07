@@ -27,22 +27,37 @@ description: "调用本接口，根据审批流唯一码、部门和用户预测
 
 ### 是否有自选节点
 
-#### 有自选节点
+预测成功后，逐个检查 `result.workflowActivityRules` 中的节点。`isTargetSelect` 表示该节点可由发起人选人，`workflowActor.required` 表示该选择是否必填。下例中，发起人为一个必选节点选了一名范围内的用户，将生成的 `targetSelectActioners` 放入[发起请求](/zh/open/development/create-an-approval-instance)。没有选人项时省略该数组。
 
-调用本文接口，返回信息中存在`activityType`字段值为`target_select`的节点。
+```json
+{
+  "result": {
+    "isForecastSuccess": true,
+    "workflowActivityRules": [
+      {
+        "isTargetSelect": true,
+        "workflowActor": {
+          "actorKey": "example-node",
+          "required": true
+        }
+      }
+    ]
+  }
+}
+```
 
-在和**发起审批实例**接口配合使用时，需注意以下：
-
-- 将当前节点内的`actorKey`字段值作为发起审批接口的actionerKey参数。
-- `actorSelectionRange`内的`workNo`字段值做为发起审批实例接口的`actionerUserIds`参数。
-
-  ![](https://img.alicdn.com/imgextra/i2/O1CN010b2wGy1QuzaU1MHJb_!!6000000002037-2-tps-1904-916.png)
-
-#### 无自选节点
-
-调用本文接口，返回信息中不存在`activityType`字段值为`target_approval`的节点。
-
-![](https://img.alicdn.com/imgextra/i4/O1CN01t0X30U28ZJwNFoWOa_!!6000000007946-2-tps-1896-918.png)
+```json
+{
+  "targetSelectActioners": [
+    {
+      "actionerKey": "example-node",
+      "actionerUserIds": [
+        "SELECTED_USER_ID"
+      ]
+    }
+  ]
+}
+```
 
 ## 请求
 
@@ -65,7 +80,7 @@ description: "调用本接口，根据审批流唯一码、部门和用户预测
 
 | 名称 | 类型 | 是否必填 | 描述 |
 | --- | --- | --- | --- |
-| processCode | String | 是 | 审批流的唯一码，调用[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口或[OA审批概述-名词解释](/zh/open/development/workflow-overview)获取。 |
+| processCode | String | 是 | 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。 |
 | deptId | Integer | 是 | 即将发起审批单的员工所在部门ID，可通过[获取部门列表](/zh/open/development/user-management-acquires-the-list-departments)接口获取。 |
 | userId | String | 是 | 即将发起审批单的员工userId，可通过[获取部门用户userid列表](/zh/open/development/query-the-list-of-department-userids)接口获取。 |
 | formComponentValues | Array | 是 | 表单控件数据列表，最多长度150。 |
@@ -224,7 +239,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         Config config = new Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -312,7 +327,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -450,7 +465,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -541,7 +556,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -642,7 +657,7 @@ export default class Client {
   static createClient(): dingtalkworkflow_1_0 {
     let config = new $OpenApi.Config({ });
     config.protocol = "https";
-    config.regionId = "central";
+    config.endpoint = "api.dingtalk.io";
     return new dingtalkworkflow_1_0(config);
   }
 
@@ -730,7 +745,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -829,7 +844,7 @@ using namespace std;
 Alibabacloud_Dingtalkworkflow_1_0::Client createClient() {
   shared_ptr<Alibabacloud_OpenApi::Config> config = make_shared<Alibabacloud_OpenApi::Config>();
   config->protocol = make_shared<string>("https");
-  config->regionId = make_shared<string>("central");
+  config->endpoint = make_shared<string>("api.dingtalk.io");
   return Alibabacloud_Dingtalkworkflow_1_0::Client(config);
 }
 
@@ -897,7 +912,7 @@ int main(int argc, char *args[]) {
 | processCode | String | 表单的唯一码。 |
 | userId | String | 用户id。 |
 | processId | Long | 流程ID，暂无使用场景。 |
-| isStaticWorkflow | Boolean | 是否静态流程。   - **true**： - **false**： |
+| isStaticWorkflow | Boolean | 静态流程标记。请根据预测返回的节点判断实际路径，不能通过此字段判断是否存在条件分支。 |
 | workflowActivityRules | Array | 工作流节点规则。 |
 | activityId | String | 节点ID，暂无使用场景。 |
 | prevActivityId | String | 流程中前一个节点的 id。 |

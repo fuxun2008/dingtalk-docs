@@ -81,7 +81,6 @@ description: "ユーザーが閲覧できる承認フォームと未処理の承
 - **アプリの準備：** [アプリの作成と設定](/ja/open/dingstart/create-application)の手順を完了し、クライアント ID と Client Secret を取得します。
 - **権限の要件：** DingTalk の組織管理者またはサブ管理者の権限を持ち、次の API 権限を申請します。
 
-  - `Workflow.Form.Write`（作業フローテンプレートの書き込み権限）
   - `Workflow.Form.Read`（作業フローテンプレートの読み取り権限）
   - `Workflow.Instance.Write`（ワークフローインスタンスの書き込み権限）
   - `Workflow.Instance.Read`（ワークフローインスタンスの読み取り権限）
@@ -98,7 +97,8 @@ description: "ユーザーが閲覧できる承認フォームと未処理の承
 
 ステップ 4：OA承認の API を呼び出します。
 
-1. 新しいサーバー API [承認フォームテンプレートの作成または更新](/ja/open/development/create-an-approval-form-template)を呼び出し、テンプレートの一意なコード `processCode` を取得します。
+1. 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
+
 2. 複数の承認フォームテンプレートを作成した後、新しいサーバー API [現在の組織で管理可能なすべてのフォームの取得](/ja/open/development/get-all-manageable-forms-for-the-current-enterprise)を呼び出し、現在の組織でユーザーが管理できるすべての承認フォームを取得します。userId で指定するユーザーには、組織のOA承認の権限が必要です。
 3. 複数の承認フォームテンプレートを作成した後、新しいサーバー API [指定ユーザーが閲覧できる承認フォームリストの取得](/ja/open/development/obtains-a-list-of-approval-forms-visible-to-the-specified)を呼び出し、そのユーザーが閲覧できる承認フォームを取得します。
 4. テンプレートコード `processCode` を指定して新しいサーバー API [承認インスタンスの作成](/ja/open/development/create-an-approval-instance)を呼び出し、承認インスタンスを作成して `instanceId` を取得します。
@@ -123,7 +123,6 @@ description: "ユーザーが閲覧できる承認フォームと未処理の承
 1. アプリの詳細ページで、**権限管理**をクリックします。
 2. 権限の検索ボックスに次の権限識別子を入力し、申請します。
 
-   - `Workflow.Form.Write`（作業フローテンプレートの書き込み権限）：承認フォームテンプレートを作成または更新します。
    - `Workflow.Form.Read`（作業フローテンプレートの読み取り権限）：管理可能な組織のフォームと、ユーザーが閲覧できるフォームリストを取得します。
    - `Workflow.Instance.Write`（ワークフローインスタンスの書き込み権限）：承認インスタンスを作成します。
    - `Workflow.Instance.Read`（ワークフローインスタンスの読み取り権限）：ユーザーの未処理の承認件数を取得します。
@@ -140,13 +139,13 @@ description: "ユーザーが閲覧できる承認フォームと未処理の承
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -158,211 +157,8 @@ public void getAccessToken() throws Exception {
 
 ### ステップ 4：コア API を呼び出す
 
-1. 承認フォームテンプレートの作成または更新：新しいサーバー API [承認フォームテンプレートの作成または更新](/ja/open/development/create-an-approval-form-template)を呼び出し、テンプレートの一意なコード `processCode` を取得します。
+1. 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
 
-### 注意
-
-   API から返された `processCode` を保存していない場合は、[processCode](/ja/open/development/workflow-overview) の説明に従って確認してください。
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. 一行テキストコントロール
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("入力してください")
-                   .setLabel("顧客名")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. 複数行テキストコントロール
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("入力してください")
-                   .setLabel("顧客の説明")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           //3. 複数選択コントロール
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("重要");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("通常");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("顧客タグ")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           //4. 日付範囲コントロール
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"顧客意向の開始日時\",\"顧客意向の終了日時\"]")
-                   .setUnit("時間")
-                   .setPlaceholder("日時を選択してください")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           //5. 明細コントロール
-           // 明細の子コントロールの集計
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("数値入力");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("金額（人民元）");
-
-           // 明細の子コントロール
-           //5.1 明細の一行テキストフィールド
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("品名");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           //5.2 明細の金額フィールド
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("単価（人民元）");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           //5.3 明細の数値フィールド
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("数量");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           //5.4 数式コンポーネント
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("合計")
-                   .setPlaceholder("自動計算されます")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("明細")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. 連絡先コントロール
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("連絡先")
-                   .setPlaceholder("連絡先を選択してください")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. 部門コントロール
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("連絡先の部門")
-                   .setPlaceholder("部門を選択してください")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. 都道府県・市区町村コントロール
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("顧客の住所")
-                   .setPlaceholder("選択してください")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           //9. 単一選択コントロール
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("緊急");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("通常");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("承認申請のステータス")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("顧客フォーム")
-                   .setDescription("顧客フォーム")
-                   // processCode を指定するとテンプレートを更新し、指定しない場合は新しいテンプレートを作成します。この例ではテンプレートを作成します。
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err には問題の特定に役立つ code と message 属性が含まれます
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err には問題の特定に役立つ code と message 属性が含まれます
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### リクエストパラメータ
-
-   - `name`：承認フォームの名前です。
-   - `description`：フォームの説明です。
-
-### レスポンスフィールド
-
-   - `processCode`：承認フォームテンプレートの一意なコードです。
 2. **現在の組織で管理可能なすべてのフォームの取得**：複数の承認フォームテンプレートを作成した後、新しいサーバー API [現在の組織で管理可能なすべてのフォームの取得](/ja/open/development/get-all-manageable-forms-for-the-current-enterprise)を呼び出し、現在の組織でユーザーが管理できるすべての承認フォームを取得します。
 
 ### 注意
@@ -373,7 +169,7 @@ public void getAccessToken() throws Exception {
    public void processManagementTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders getManageProcessByStaffIdHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders();
            getManageProcessByStaffIdHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -412,7 +208,7 @@ public void getAccessToken() throws Exception {
    public void processUserVisibilitieTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders listUserVisibleBpmsProcessesHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders();
            listUserVisibleBpmsProcessesHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -453,7 +249,7 @@ public void getAccessToken() throws Exception {
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -597,7 +393,7 @@ public void getAccessToken() throws Exception {
    public void processInstanceIdsQuery() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders();
            listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -646,7 +442,7 @@ public void getAccessToken() throws Exception {
    public void processTodoTasksNumbers() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders getUserTodoTaskSumHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders();
            getUserTodoTaskSumHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -683,7 +479,7 @@ public void getAccessToken() throws Exception {
 ### 実装チェックリスト
 
 - ✅ アプリを作成し、Client ID と Client Secret を取得済みである。
-- ✅ `Workflow.Form.Write`、`Workflow.Form.Read`、`Workflow.Instance.Write`、`Workflow.Instance.Read` の権限が付与されている。
+- ✅ このフローで使用する各 API に必要な権限を付与してください。
 - ✅ アクセストークンを取得し、キャッシュ戦略を設定済みである。
 - ✅ 管理可能な組織のフォームを取得する API の呼び出しが成功する。
 - ✅ ユーザーが閲覧できるフォームを取得する API の呼び出しが成功する。

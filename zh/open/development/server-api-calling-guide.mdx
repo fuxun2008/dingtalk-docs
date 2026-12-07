@@ -9,6 +9,27 @@ description: "指导开发者从零开始完成钉钉应用创建、权限配置
 本示例是以企业内部应用为基础，通过调用接口获取通讯录中用户的详细信息为例，若是其他应用类型的应用，也可参考此文档。
 </Note>
 
+## 海外审批 API
+
+海外新版审批接口使用 `https://api.dingtalk.io`，通过 `x-acs-dingtalk-access-token` 请求头传递凭证。旧版接口请按各自文档配置域名和鉴权方式，不能直接把新版域名替换成 `oapi.dingtalk.io`。
+
+```bash
+curl --get "https://api.dingtalk.io/v1.0/workflow/processInstances" \
+  --header "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  --data-urlencode "processInstanceId=$INSTANCE_ID"
+```
+
+同时检查 HTTP 状态和该接口定义的业务响应。发起实例成功时返回顶层 `instanceId`，部分写接口返回布尔值 `success`、`result`。需要确认业务终态时，请回查实例详情。
+
+Python `alibabacloud-dingtalk` 2.2.67 的 workflow 客户端在 `endpoint` 为空时默认使用 `api.dingtalk.com`。海外请求请显式设置 `endpoint`。其他 SDK 请核对所用版本的 endpoint 和 region 配置。上方 HTTP 示例使用海外域名。
+
+```python
+from alibabacloud_dingtalk.workflow_1_0.client import Client
+from alibabacloud_tea_openapi.models import Config
+
+client = Client(Config(protocol="https", endpoint="api.dingtalk.io"))
+```
+
 ## 前置工作
 
 1. **基础概念**：已了解钉钉开放平台的基础概念及各产品块文档说明，详见基础概念文档说明。
@@ -89,8 +110,8 @@ description: "指导开发者从零开始完成钉钉应用创建、权限配置
 
 ```json
 {
-  "accessToken" : "fw8ef8we8f76e6f7s8dxxxx", # 核心凭证
-  "expireIn" : 7200 # 有效期（2小时）
+  "accessToken" : "ACCESS_TOKEN",
+  "expireIn" : 7200
 }
 ```
 
@@ -117,11 +138,7 @@ description: "指导开发者从零开始完成钉钉应用创建、权限配置
 
 获取用户详情需要通过调用[查询用户详情](/zh/open/development/query-user-details)接口，获取方式可直接使用钉钉SDK或通过HTTP方式直接获取，可根据实际需求进行选择。
 
-#### 方式一：使用钉钉SDK（推荐）
-
-<Note>
-若使用钉钉SDK进行调用，需要提前了解服务端 API 的差异，然后下载对应版本的SDK，详见服务端 API 差异详解文档介绍。
-</Note>
+#### 方式一：使用钉钉SDK
 
 1. 安装SDK（以Python为例）
 
@@ -132,23 +149,26 @@ description: "指导开发者从零开始完成钉钉应用创建、权限配置
 
    ```python
    # -*- coding: utf-8 -*-
+   import os
    import dingtalk.api
 
-   req=dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+   access_token = os.environ["ACCESS_TOKEN"]
 
-   req.userid="zhangsan"  # 替换为实际用户ID
-   req.language="zh_CN"
+   req = dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+
+   req.userid = "zhangsan"  # 替换为实际用户ID
+   req.language = "zh_CN"
    try:
-   	resp= req.getResponse(access_token)
-   	print(resp)
-   except Exception,e:
-   	print(e)
+       resp = req.getResponse(access_token)
+       print(resp)
+   except Exception as e:
+       print(e)
    ```
 
 #### 方式二：直接发起HTTP请求
 
 ```bash
-curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
+curl -i "https://api.dingtalk.io/topapi/v2/user/get?access_token=$ACCESS_TOKEN" \
   -X 'POST' \
   -H 'Content-Type: application/json' \
   -d '{"userid":"替换为实际用户ID","language":"zh_CN"}'
@@ -156,11 +176,11 @@ curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
 
 #### 成功响应
 
-若接口返回值中`"errcode":"0"`且`"errmsg":"ok"`，则代表接口调用成功。
+若接口返回值中`"errcode":0`且`"errmsg":"ok"`，则代表接口调用成功。
 
 ```json
 {
-        "errcode":"0",
+        "errcode":0,
         "result":{
                 "extension":"{\"爱好\":\"旅游\",\"年龄\":\"24\"}",
                 "unionid":"z21HjQliSzpw0YWxxxxx",
@@ -190,7 +210,7 @@ curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
                         "leader":"true",
                         "dept_id":"2"
                 },
-                "mobile":"13800138000",
+                "mobile":"REDACTED",
                 "active":"true",
                 "org_email":"test@xxx.com",
                 "telephone":"010-86123456-2345",
@@ -222,7 +242,7 @@ curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
 
 通过`authCode`换取用户级`access_token`后，调用[获取用户通讯录个人信息](/zh/open/development/dingtalk-retrieve-user-information)获取用户的昵称、unionId 等信息。
 
-若接口返回200，则代表接口执行成功，返回结果如下：
+此处查询用户详情时，请检查 HTTP 状态，并确认响应中的用户标识与预期一致。
 
 ```json
 {

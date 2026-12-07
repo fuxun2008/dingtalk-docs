@@ -110,7 +110,6 @@ Arsitektur teknis solusi ini mencakup komponen inti berikut:
 - **Persiapan Aplikasi:** Selesaikan proses [Pembuatan dan konfigurasi Aplikasi](/id/open/dingstart/create-application), lalu dapatkan client ID dan Client Secret.
 - **Persyaratan izin:** Miliki izin Admin Organisasi atau Sub Admin DingTalk, lalu ajukan izin API berikut:
 
-  - `Workflow.Form.Write` (izin tulis templat alur kerja)
   - `Workflow.Instance.Write` (izin tulis instans persetujuan)
   - `Workflow.Instance.Read` (izin baca instans persetujuan)
 - **Lingkungan pengembangan:** Instal lingkungan pengembangan Java (JDK 1.6 atau yang lebih baru) dan alat build Maven.
@@ -128,10 +127,8 @@ Langkah 4: Panggil API Persetujuan OA dan JSAPI Sisi klien:
 
 1. Panggil Server API [Mendapatkan informasi ruang Drive persetujuan](/id/open/development/obtains-the-information-about-approval-nail-disk) untuk mendapatkan `spaceId` ruang Drive persetujuan.
 2. Panggil JSAPI Sisi klien untuk mengunggah lampiran ke Drive atau memilih file dari Drive guna mendapatkan informasi dasar file.
-3. Dapatkan kode templat unik `processCode`.
+3. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 
-   - Buka templat persetujuan di [Admin Console DingTalk](https://oa.dingtalk.io/index.htm?lang=id_ID#/microApp/microAppListNew) pada bagian Persetujuan OA untuk mendapatkannya.
-   - Panggil Server API [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk membuat templat persetujuan dan mendapatkan `processCode`.
 4. Panggil Server API [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) untuk mengajukan persetujuan dan mendapatkan `instanceId` instans persetujuan.
 5. Dengan `instanceId` instans persetujuan, panggil Server API [Mendapatkan detail satu instans persetujuan](/id/open/development/obtains-the-details-of-a-single-approval-instance-pop) untuk mendapatkan `fileId` dari detail instans persetujuan.
 6. Lakukan tindakan pada lampiran persetujuan:
@@ -163,7 +160,6 @@ Langkah 4: Panggil API Persetujuan OA dan JSAPI Sisi klien:
 1. Di halaman detail Aplikasi, klik **Kelola izin**.
 2. Masukkan identitas izin berikut di kotak pencarian izin, lalu ajukan:
 
-   - `Workflow.Form.Write` (izin tulis templat alur kerja): Digunakan untuk membuat dan memperbarui templat formulir persetujuan
    - `Workflow.Instance.Write` (izin tulis instans persetujuan): Digunakan untuk mengajukan dan menjalankan instans persetujuan
    - `Workflow.Instance.Read` (izin baca instans persetujuan): Digunakan untuk mengueri detail instans persetujuan
 
@@ -179,13 +175,13 @@ Gunakan Client ID dan Client Secret dari Langkah 1 untuk mendapatkan Kredensial 
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -203,7 +199,7 @@ public void getAccessToken() throws Exception {
    public void ProcessSpaceInfo() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders getAttachmentSpaceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders();
            getAttachmentSpaceHeaders.xAcsDingtalkAccessToken ="accessToken";
@@ -243,71 +239,15 @@ public void getAccessToken() throws Exception {
 ### Penting
 
    Sebelum memanggil metode ini, panggil [Mendapatkan informasi ruang Drive persetujuan](/id/open/development/obtains-the-information-about-approval-nail-disk) untuk menyelesaikan otorisasi.
-3. **Dapatkan kode templat persetujuan** `processCode`: Gunakan salah satu metode berikut untuk mendapatkan kode templat unik `processCode`:
+3. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 
-   - **Metode 1:** Buka templat persetujuan di [Admin Console DingTalk](https://aflow.dingtalk.io/dingtalk/web/query/dashboard?dinghash=aflowSetting#/aflowSetting) pada bagian Persetujuan OA untuk mendapatkannya. Untuk detailnya, lihat penjelasan [processCode](/id/open/development/workflow-overview).
-   - **Metode 2:** Panggil Server API [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk membuat templat persetujuan dan mendapatkan `processCode`.
-
-     ```java
-      public void createProcessTemplate() throws Exception {
-             Config config = new Config();
-             config.protocol = "https";
-             config.regionId = "central";
-             com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-             FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-             formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-             // 1. Komponen input satu baris
-             FormComponentProps formComponentProps = new FormComponentProps()
-                     .setComponentId("DDAttachment-sys1001")
-                     .setLabel("Lampiran");
-             FormComponent formComponent = new FormComponent()
-                     .setComponentType("DDAttachment")
-                     .setProps(formComponentProps);
-
-             FormCreateRequest formCreateRequest = new FormCreateRequest()
-                     .setName("Formulir Lampiran Persetujuan")
-                     .setDescription("Uji komponen lampiran persetujuan")
-                     // Jika processCode diisi, templat akan diperbarui; jika tidak, templat baru dibuat. Contoh ini membuat templat baru
-                     //.setProcessCode("PROC-42928B7C-****-****-****-B52B4E1702FC")
-                     .setFormComponents(java.util.Arrays.asList(
-                             formComponent
-                     ));
-             try {
-                 FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-                 System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-             } catch (TeaException err) {
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err berisi atribut code dan message untuk membantu menemukan masalah
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             } catch (Exception _err) {
-                 TeaException err = new TeaException(_err.getMessage(), _err);
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err berisi atribut code dan message untuk membantu menemukan masalah
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             }
-         }
-     ```
-
-### Parameter permintaan
-
-     - `name`: Nama formulir persetujuan.
-     - `formComponents`: Daftar komponen formulir, termasuk jenis dan atribut komponen lampiran.
-
-### Kolom respons
-
-     - `processCode`: Kode unik templat persetujuan.
 4. **Buat instans persetujuan:** Panggil Server API [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) untuk mengajukan persetujuan dan mendapatkan `instanceId` instans persetujuan.
 
    ```java
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -387,7 +327,7 @@ public void getAccessToken() throws Exception {
     public void processInstancesInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders getProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders();
            getProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -426,7 +366,7 @@ public void getAccessToken() throws Exception {
     public void spaceAuthDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders addApproveDentryAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders();
            addApproveDentryAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -473,7 +413,7 @@ public void getAccessToken() throws Exception {
    public void processFileDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders grantProcessInstanceForDownloadFileHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders();
            grantProcessInstanceForDownloadFileHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -482,7 +422,7 @@ public void getAccessToken() throws Exception {
                    .setFileId("68********11");
            try {
                GrantProcessInstanceForDownloadFileResponse grantProcessInstanceForDownloadFileResponse = client.grantProcessInstanceForDownloadFileWithOptions(grantProcessInstanceForDownloadFileRequest, grantProcessInstanceForDownloadFileHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(grantProcessInstanceForDownloadFileResponse.getBody()));
+               String downloadUri = grantProcessInstanceForDownloadFileResponse.getBody().getResult().getDownloadUri();
            } catch (TeaException err) {
                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
                    // err berisi atribut code dan message untuk membantu menemukan masalah
@@ -514,7 +454,7 @@ public void getAccessToken() throws Exception {
     public void authPreview() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders getSpaceWithDownloadAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders();
            getSpaceWithDownloadAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -562,7 +502,7 @@ public void getAccessToken() throws Exception {
 ### Daftar periksa implementasi
 
 - ✅ Kredensial aplikasi sudah didapatkan dan dikonfigurasi.
-- ✅ Izin API Workflow.Form.Write, Workflow.Instance.Write, dan Workflow.Instance.Read sudah diajukan.
+- ✅ Berikan izin yang tercantum untuk setiap API yang digunakan dalam alur ini.
 - ✅ Pemanggilan API access token berhasil.
 - ✅ spaceId ruang Drive persetujuan sudah didapatkan.
 - ✅ Pemanggilan JSAPI unggah lampiran berhasil dan mengembalikan fileId.

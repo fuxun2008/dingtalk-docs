@@ -73,7 +73,6 @@ description: "本文介绍如何通过接口查询用户可见审批表单与待
 - **应用准备**： 已完成[应用创建与配置](/zh/open/dingstart/create-application)流程，获取应用 Client ID 和 Client Secret。
 - **权限要求：** 拥有钉钉企业管理员或子管理员权限，并申请以下接口权限：
 
-  - `Workflow.Form.Write`（工作流模板写权限）
   - `Workflow.Form.Read`（工作流模板读权限）
   - `Workflow.Instance.Write`（工作流实例写权限）
   - `Workflow.Instance.Read`（工作流实例读权限）
@@ -90,7 +89,8 @@ description: "本文介绍如何通过接口查询用户可见审批表单与待
 
 步骤四：调用OA审批相关API：
 
-1. 调用新版服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，获取模板的唯一编码`processCode`。
+1. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
+
 2. 创建多个审批表单模板后，可调用新版服务端API-[获取当前企业所有可管理的表单](/zh/open/development/get-all-manageable-forms-for-the-current-enterprise)接口，获取用户在当前企业所有可管理的审批表单列表。调用本接口，userId对应的人员必须拥有该企业OA审批的权限。
 3. 创建多个审批表单模板后，可调用新版服务端API-[获取指定用户可见的审批表单列表](/zh/open/development/obtains-a-list-of-approval-forms-visible-to-the-specified)接口，获取该用户可见的审批表单列表。
 4. 根据模板编码`processCode`，调用新版服务端API-[发起审批实例](/zh/open/development/create-an-approval-instance)接口发起审批实例，获取审批实例`instanceId`。
@@ -115,7 +115,6 @@ description: "本文介绍如何通过接口查询用户可见审批表单与待
 1. 在应用详情页，单击**权限管理**。
 2. 在权限搜索框中输入以下权限标识并申请：
 
-   - `Workflow.Form.Write`（工作流模板写权限）：用于创建或更新审批表单模板。
    - `Workflow.Form.Read`（工作流模板读权限）：用于获取企业可管理表单和用户可见表单列表。
    - `Workflow.Instance.Write`（工作流实例写权限）：用于发起审批实例。
    - `Workflow.Instance.Read`（工作流实例读权限）：用于获取用户待审批数量。
@@ -132,13 +131,13 @@ description: "本文介绍如何通过接口查询用户可见审批表单与待
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -150,211 +149,8 @@ public void getAccessToken() throws Exception {
 
 ### 步骤四：核心API调用
 
-1. 创建或更新审批表单模板：调用新版服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，获取模板的唯一编码`processCode`。
+1. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 
-### 说明
-
-   若没有保存接口返回的模板编码`processCode`，可通过[processCode](/zh/open/development/workflow-overview)说明查询。
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. 单行输入控件
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("请输入")
-                   .setLabel("客户名称")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. 多行输入控件
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("请输入")
-                   .setLabel("客户描述")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           //3.多选控件
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("重要");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("一般");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("客户标签")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           //4. 时间区间控件
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"客户达成意向开始时间\",\"客户达成意向结束时间\"]")
-                   .setUnit("小时")
-                   .setPlaceholder("请选择对应时间")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           //5.明细控件
-           //明细子控件统计
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("数字输入");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("金额（元）");
-
-           //明细子控件
-           //5.1明细单行输入框
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("名称");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           //5.2明细金额输入框
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("单价（元）");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           //5.3明细数字输入框
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("个数");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           //5.4计算公式组件
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("总计")
-                   .setPlaceholder("自动计算数值")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("明细")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. 联系人控件
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("联系人")
-                   .setPlaceholder("请选择联系人")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. 部门控件
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("联系人部门")
-                   .setPlaceholder("请选择部门")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. 省市区控件
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("客户地址")
-                   .setPlaceholder("请选择")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           //9.单选控件
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("紧急");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("普通");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("审批需求状态")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("客户表单")
-                   .setDescription("客户表单")
-                   //有参数processCode时为更新模板，无参数processCode时，为创建模板，该示例为创建模板
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err 中含有 code 和 message 属性，可帮助开发定位问题
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err 中含有 code 和 message 属性，可帮助开发定位问题
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### 请求参数：
-
-   - `name`：审批表单名称。
-   - `description`：表单描述信息。
-
-### 返回字段：
-
-   - `processCode`：审批表单模板唯一编码。
 2. **获取当前企业所有可管理的表单**：创建多个审批表单模板后，可调用新版服务端API-[获取当前企业所有可管理的表单](/zh/open/development/get-all-manageable-forms-for-the-current-enterprise)接口，获取用户在当前企业所有可管理的审批表单列表。
 
 ### 说明
@@ -365,7 +161,7 @@ public void getAccessToken() throws Exception {
    public void processManagementTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders getManageProcessByStaffIdHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders();
            getManageProcessByStaffIdHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -404,7 +200,7 @@ public void getAccessToken() throws Exception {
    public void processUserVisibilitieTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders listUserVisibleBpmsProcessesHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders();
            listUserVisibleBpmsProcessesHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -445,7 +241,7 @@ public void getAccessToken() throws Exception {
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -589,7 +385,7 @@ public void getAccessToken() throws Exception {
    public void processInstanceIdsQuery() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders();
            listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -638,7 +434,7 @@ public void getAccessToken() throws Exception {
    public void processTodoTasksNumbers() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders getUserTodoTaskSumHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders();
            getUserTodoTaskSumHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -675,7 +471,7 @@ public void getAccessToken() throws Exception {
 ### 实施完成检查清单
 
 - ✅ 应用已完成创建并获取Client ID和Client Secret。
-- ✅ 已申请`Workflow.Form.Write`、 `Workflow.Form.Read`、`Workflow.Instance.Write`和`Workflow.Instance.Read`权限。
+- ✅ 按本流程实际调用的接口开通所需权限。
 - ✅ accessToken获取成功且缓存策略已配置。
 - ✅ 获取企业可管理表单列表接口调用成功。
 - ✅ 获取用户可见表单列表接口调用成功。

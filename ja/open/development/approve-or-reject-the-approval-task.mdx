@@ -3,6 +3,10 @@ title: "承認タスクを承認または却下する"
 description: "承認インスタンスID・タスクID・操作者userIdを指定し、承認タスクを承認または却下するAPIです。コメントや添付ファイルの追加にも対応。"
 ---
 
+<Note>
+[詳細](/ja/open/development/obtains-the-details-of-a-single-approval-instance-pop)から現在の担当者の未処理タスクを選び、`taskId` と `userId` を `taskId` と `actionerUserId` に設定します。操作は小文字の `agree` または `refuse` です。`success` と `result` が true の場合も再取得してください。後続タスクがあればインスタンスは進行中です。
+</Note>
+
 指定したテンプレート ID、承認インスタンス ID、タスクノード ID、操作者の userId に基づいて、単一の承認タスクを処理します。
 
 ## API 呼び出し説明
@@ -60,31 +64,23 @@ description: "承認インスタンスID・タスクID・操作者userIdを指�
 
 ### リクエスト例
 
-HTTP
+`ACCESS_TOKEN`、`INSTANCE_ID` と、詳細から取得した現在の担当者 `CURRENT_USER_ID`、数値の `TASK_ID` を設定します。`DECISION` には `agree` または `refuse` を指定します。この例では curl と jq を使用します。
 
-```http
-POST /v1.0/workflow/processInstances/execute HTTP/1.1
-Host:api.dingtalk.io
-x-acs-dingtalk-access-token:6d1bxxxx
-Content-Type:application/json
-
-{
-  "processInstanceId" : "a171de6c-8bxxxx",
-  "remark" : "承認しました。",
-  "result" : "agree",
-  "actionerUserId" : "example-user-003",
-  "taskId" : 67583405630,
-  "file" : {
-    "photos" : [ "https://url1" ],
-    "attachments" : [ {
-      "spaceId" : "123",
-      "fileSize" : "1024",
-      "fileId" : "B1oQixxxx",
-      "fileName" : "添付名称",
-      "fileType" : "file"
-    } ]
-  }
+```bash
+set -eu
+endpoint=https://api.dingtalk.io/v1.0/workflow/processInstances
+details() {
+  curl -fsS --get "$endpoint" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+    --data-urlencode "processInstanceId=$INSTANCE_ID"
 }
+body=$(details | jq -e --arg id "$INSTANCE_ID" --arg actor "$CURRENT_USER_ID" \
+  --argjson task "$TASK_ID" --arg decision "$DECISION" '
+  select($decision == "agree" or $decision == "refuse")
+  | .result.tasks[] | select(.status == "RUNNING" and .userId == $actor and .taskId == $task)
+  | {processInstanceId: $id, taskId: .taskId, actionerUserId: .userId, result: $decision}')
+curl -fsS "$endpoint/execute" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" --data "$body" | jq -e '.success == true and .result == true'
+details | jq '.result | {status, result, tasks: [.tasks[] | {taskId, status, result}]}'
 ```
 
 Java
@@ -107,7 +103,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -183,7 +179,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -293,7 +289,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -375,7 +371,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -465,7 +461,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -546,7 +542,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -617,7 +613,7 @@ namespace AlibabaCloud.SDK.Sample
 
 | 名前 | タイプ | 説明 |
 | --- | --- | --- |
-| result | Boolean | 承認タスクが承認されたかどうかを示します。   - **true**：承認 - **false**：辞退 |
+| result | Boolean | 指定したタスク操作の成否。 |
 | success | Boolean | API の呼び出しが成功したかどうかを示します。 |
 
 ### レスポンスボディ例

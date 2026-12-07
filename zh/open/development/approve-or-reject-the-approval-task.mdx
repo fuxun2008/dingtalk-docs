@@ -3,6 +3,10 @@ title: "同意或拒绝审批任务"
 description: "调用本接口，可根据审批实例ID、任务ID和操作人userId对单个审批任务执行同意或拒绝操作，并支持附加审批意见与附件。"
 ---
 
+<Note>
+先[查询实例详情](/zh/open/development/obtains-the-details-of-a-single-approval-instance-pop)，找到分配给当前处理人的待办，把该任务的 `taskId`、`userId` 分别填入 `taskId`、`actionerUserId`，用小写 `agree` 或 `refuse` 执行操作。`success`、`result` 均为 true 后再次查询；后续节点仍待处理时，当前任务完成后实例仍在进行中。
+</Note>
+
 调用本接口，根据指定模板ID、审批实例ID、任务节点ID和操作人userId，对单个审批任务进行处理。
 
 ## 接口调用说明
@@ -60,31 +64,23 @@ description: "调用本接口，可根据审批实例ID、任务ID和操作人us
 
 ### 请求示例
 
-HTTP
+设置 `ACCESS_TOKEN`、`INSTANCE_ID`，从实例详情取得当前处理人的 `CURRENT_USER_ID` 和数字 `TASK_ID`，将 `DECISION` 设为 `agree` 或 `refuse`。下例使用 curl 和 jq。
 
-```http
-POST /v1.0/workflow/processInstances/execute HTTP/1.1
-Host:api.dingtalk.io
-x-acs-dingtalk-access-token:6d1bxxxx
-Content-Type:application/json
-
-{
-  "processInstanceId" : "a171de6c-8bxxxx",
-  "remark" : "同意。",
-  "result" : "agree",
-  "actionerUserId" : "example-user-003",
-  "taskId" : 67583405630,
-  "file" : {
-    "photos" : [ "https://url1" ],
-    "attachments" : [ {
-      "spaceId" : "123",
-      "fileSize" : "1024",
-      "fileId" : "B1oQixxxx",
-      "fileName" : "文件名称。",
-      "fileType" : "file"
-    } ]
-  }
+```bash
+set -eu
+endpoint=https://api.dingtalk.io/v1.0/workflow/processInstances
+details() {
+  curl -fsS --get "$endpoint" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+    --data-urlencode "processInstanceId=$INSTANCE_ID"
 }
+body=$(details | jq -e --arg id "$INSTANCE_ID" --arg actor "$CURRENT_USER_ID" \
+  --argjson task "$TASK_ID" --arg decision "$DECISION" '
+  select($decision == "agree" or $decision == "refuse")
+  | .result.tasks[] | select(.status == "RUNNING" and .userId == $actor and .taskId == $task)
+  | {processInstanceId: $id, taskId: .taskId, actionerUserId: .userId, result: $decision}')
+curl -fsS "$endpoint/execute" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" --data "$body" | jq -e '.success == true and .result == true'
+details | jq '.result | {status, result, tasks: [.tasks[] | {taskId, status, result}]}'
 ```
 
 Java
@@ -107,7 +103,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -183,7 +179,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -293,7 +289,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -375,7 +371,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -465,7 +461,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -546,7 +542,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -617,7 +613,7 @@ namespace AlibabaCloud.SDK.Sample
 
 | 名称 | 类型 | 描述 |
 | --- | --- | --- |
-| result | Boolean | 是否同意审批任务：   - **true**：同意 - **false**：拒绝 |
+| result | Boolean | 此次任务操作是否成功。 |
 | success | Boolean | 接口调用是否成功。 |
 
 ### 响应体示例
