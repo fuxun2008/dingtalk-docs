@@ -216,17 +216,12 @@ def build_sitemapindex() -> ET.ElementTree:
 
 
 def build_robots_txt() -> str:
-    """Build robots.txt content pointing search engines to sitemapindex.xml.
-
-    We only list sitemapindex.xml here because it already references every
-    per-language sitemap. Listing all files would be redundant and can waste
-    crawl budget.
-    """
+    """Point crawlers to the combined sitemap served by Mintlify."""
     lines = [
         "User-agent: *",
         "Disallow:",
         "",
-        f"Sitemap: {BASE_URL}/sitemapindex.xml",
+        f"Sitemap: {BASE_URL}/sitemap.xml",
         "",
     ]
     return "\n".join(lines)
