@@ -101,7 +101,7 @@ A retail chain operates hundreds of stores nationwide. Approvals for store renov
 The technical architecture of this solution includes the following core components:
 
 - **Identity authentication layer**: Manages app credentials and obtains access tokens to verify the identity of all API calls.
-- **Approval template management layer**: Creates, updates, and queries approval form templates, and syncs the business system's approval form structure to the DingTalk OA Approval Center.
+- Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 - **Approval instance engine**: Initiates, revokes, and manages the status of approval instances, and controls the lifecycle of approval processes.
 - **Approval task processing layer**: Queries task nodes and performs accept, decline, and transfer actions to move approval processes between nodes.
 - **Attachment and comment service**: Authorizes the approval Drive space, uploads and downloads files, and manages approval comments to support rich-media approval interactions.
@@ -112,7 +112,6 @@ The technical architecture of this solution includes the following core componen
 - **App preparation**: Complete [app creation and configuration](/open/dingstart/create-application).
 - **Permission requirements**: Have DingTalk Organization Admin or Sub Admin permissions, and apply for the following API permissions:
 
-  - `Workflow.Form.Write` (workflow template write permission)
   - `Workflow.Instance.Write` (workflow instance write permission)
   - `Workflow.Instance.Read` (workflow instance read permission)
 - **Development environment**: Install a Java development environment (JDK 1.6 or later) and the Maven build tool.
@@ -128,7 +127,8 @@ Step 3: Get the app access credential. See [Obtain the access token of an Intern
 
 Step 4: Call the Server-side OA Approval APIs.
 
-1. Call the Server API [Create or update an approval form template](/open/development/create-an-approval-form-template) to create an official OA approval template and get its unique code, processCode.
+1. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
+
 2. Call the Server API [Create an approval instance](/open/development/create-an-approval-instance) to initiate an approval instance based on the template code and get the instance ID, instanceId.
 3. Call the Server API [Get approval Drive space information](/open/development/obtains-the-information-about-approval-nail-disk) to get upload permissions for the Drive space and the spaceId.
 4. Call the Client-side JSAPI uploadAttachmentToDingTalk to upload approval attachments to the Drive space.
@@ -160,7 +160,6 @@ Step 4: Call the Server-side OA Approval APIs.
 1. On the app details page, click **Manage permissions**.
 2. In the permission search box, enter the following permission identifiers and apply for them:
 
-   - `Workflow.Form.Write` (workflow template write permission): Create and update approval form templates.
    - `Workflow.Instance.Write` (workflow instance write permission): Initiate and revoke approval instances.
    - `Workflow.Instance.Read` (workflow instance read permission): Query approval instance details.
 
@@ -176,13 +175,13 @@ Use the Client ID and Client Secret from Step 1 to get the app access credential
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -194,11 +193,7 @@ public void getAccessToken() throws Exception {
 
 ### Step 4: Call the Core APIs
 
-1. **Create or update an approval form template:** Admins can create the template manually in the OA Admin Console, or call the new Server API [Create or update an approval form template](/open/development/create-an-approval-form-template) to get the template's unique code, `processCode`.
-
-   **Note** 
-   - If the business system did not save the template code `processCode` returned by the API, sign in to the DingTalk Admin Console to find it.
-   - After the template is created, use the DingTalk OA Approval Admin Console to **view/edit** the official OA approval form template, view/search template data, and export/delete template data.
+1. Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 
    When you create or update an official OA Approval form template in the Admin Console, configure it in four steps: **Basic Settings** > **Form Design** > **Process Design** > **Advanced Settings**. Then click **Preview** or **Publish**. The **Basic Settings** step includes the following fields:
 
@@ -212,300 +207,6 @@ public void getAccessToken() throws Exception {
 
    The template's `processCode` appears at the bottom of the page.
 
-   ```json
-   {
-     "name": "Integrate with DingTalk OA Approval Processes and Pages",
-     "description": "Initiate processes in the business system, call the official DingTalk OA Approval APIs to create DingTalk OA approval processes, and handle them on the DingTalk approval details page.",
-     "templateConfig": {
-       "disableStopProcessButton": false,
-       "disableFormEdit": false,
-       "disableHomepage": false,
-       "hidden": false
-     },
-     "formComponents": [
-       {
-         "componentType": "TextField",
-         "props": {
-           "label": "Single-line input", // Component title
-           "placeholder": "Enter", // Input hint
-           "componentId": "TextField_17EZKEGSOCTC0", // Component ID. Unique within the form, with no business meaning
-           "required": false, // Whether the field is required. Optional by default
-           "bizAlias": "staffId" // Business identifier of the component. Unique within the form. Use either this or componentId
-         }
-       },
-       {
-         "componentType": "TextareaField",
-         "props": {
-           "label": "Multi-line input",
-           "placeholder": "Enter multi-line text. Enter \r\n for a line break", // Input hint
-           "componentId": "TextareaField_17EZKEGSOCTC0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "NumberField",
-         "props": {
-           "label": "Number input",
-           "placeholder": "Enter a number",
-           "componentId": "NumberField_108PIFZM21F40",
-           "required": false,
-           "unit": "USD", // Number unit
-           "defaultValue": "10" // Default value
-         }
-       },
-       {
-         "componentType": "DDSelectField",
-         "props": {
-           "options": [ // List of available options
-             {
-               "value": "Option 1", // Option display name
-               "key": "option_0" // Unique key within the component. Optional; generated by the system by default
-             },
-             {
-               "value": "Option 2",
-               "key": "option_1"
-             },
-             {
-               "value": "Option 3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // Special key for the "Other" option
-               "value": "Other"
-             }
-           ],
-           "label": "Single select",
-           "placeholder": "Select",
-           "componentId": "DDSelectField_14T8M4EKXAV40",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDMultiSelectField",
-         "props": {
-           "options": [
-             {
-               "value": "Option 1",
-               "key": "option_0"
-             },
-             {
-               "value": "Option 2",
-               "key": "option_1"
-             },
-             {
-               "value": "Option 3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // Special key for the "Other" option
-               "value": "Other"
-             }
-           ],
-           "label": "Multiselect",
-           "placeholder": "Select",
-           "componentId": "DDMultiSelectField_1XJ7NG1GSD6O0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDDateField",
-         "props": {
-           "unit": "小时", // Date unit. Enum values: 小时 (hour), 天 (day)
-           "format": "yyyy-MM-dd HH:mm", // Date format. Optional. 小时 (hour) maps to yyyy-MM-dd HH:mm; 天 (day) maps to yyyy-MM-dd HH:mm
-           "bizAlias": "",
-           "label": "Date",
-           "placeholder": "Select",
-           "componentId": "DDDateField_SQL0DF3MS9C0",
-           "required": false,
-           "defaultValue": "2021-12-21 17:46" // Default value
-         }
-       },
-       {
-         "componentType": "DDDateRangeField",
-         "props": {
-           "unit": "小时", // Hour
-           "format": "yyyy-MM-dd HH:mm",
-                   "bizAlias": "",
-                   "label": "[\"Start time\",\"End time\"]",
-                   "placeholder": "Select",
-                   "componentId": "DDDateRangeField_7MPG14N3OOO0",
-                   "duration": true, // Whether to calculate the duration automatically
-                   "required": false
-               }
-           },
-           {
-               "componentType": "TextNote",
-               "props": {
-                   "link": "https://www.dingtalk.io/", // Hyperlink
-                   "notPrint": "0",
-                   "bizAlias": "",
-                   "componentId": "TextNote_13RP7230RAF40",
-                   "content": "Description text" // Description text
-               }
-           },
-           {
-               "componentType": "PhoneField",
-               "props": {
-                   "mode": "phone", // Enum values: phone_tel: mobile and landline; phone: mobile; tel: landline
-                   "label": "Phone",
-                   "placeholder": "Enter",
-                   "componentId": "PhoneField_Y0XWOX6ZP6O0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDPhotoField",
-               "props": {
-                   "label": "Image",
-                   "componentId": "DDPhotoField_P50A0HMHB280",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "MoneyField",
-               "props": {
-                   "upper": "0", // Whether to display the amount in Chinese uppercase numerals (0: no, 1: yes). Default: yes
-                   "label": "Amount (USD)",
-                   "placeholder": "Enter an amount",
-                   "componentId": "MoneyField_L1PP26ZDV400",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDAttachment",
-               "props": {
-                   "label": "Attachment",
-                   "componentId": "DDAttachment_18U4QTOWLMPS0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "InnerContactField",
-               "props": {
-                   "label": "Contact",
-                   "placeholder": "Select",
-                   "componentId": "InnerContactField_162USP4V1BC00",
-                   "choice": "1", // Enum values: 1 = multiple selection, 0 = single selection. Default: 0
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "componentType": "DepartmentField",
-               "props": {
-                   "multiple": false, // Whether multiple selection is supported. true: multiple; false: single
-                   "label": "Department",
-                   "placeholder": "Select",
-                   "componentId": "DepartmentField_1GY5JSPOCY000",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "RelateField",
-               "props": {
-                   "label": "Related approval form",
-                   "placeholder": "Select",
-                   "componentId": "RelateField_5X1DL4KMKUW0",
-                   "required": false,
-                   "bizAlias": "",
-                   "availableTemplates": [ // List of approval templates that can be associated. If empty, instance data from all approval templates can be associated
-                       {
-                           "name": "Official OA Approval-POP-0328-Date Range 7", // Name of the approval form that can be associated
-                           "processCode": "PROC-00000000-0000-4000-8000-000000000003" // formCode of the approval form that can be associated
-                       }
-                   ]
-               }
-           },
-           {
-               "componentType": "AddressField",
-               "props": {
-                   "addressModel": "district", // Enum values: city (province/city), district (province/city/district), street (province/city/district/street)
-                   "bizAlias": "",
-                   "label": "Province/City/District",
-                   "componentId": "AddressField_1P9H21H8R2LC0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "StarRatingField",
-               "props": {
-                   "limit": 5, // Enum values: 5-point scale, 10-point scale
-                   "label": "Rating",
-                   "placeholder": "Enter",
-                   "componentId": "StarRatingField_10E5NHTA2W0G0",
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "children": [ // List of child components in the details table. Each child follows its component's attribute standard
-                   {
-                       "componentType": "TextField",
-                       "props": {
-                           "label": "Single-line input",
-                           "placeholder": "Enter",
-                           "componentId": "TextField_1UE1ZY1A28AO0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "MoneyField",
-                       "props": {
-                           "payEnable": false,
-                           "upper": "0",
-                           "bizAlias": "",
-                           "label": "Amount (USD)",
-                           "placeholder": "Enter an amount",
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "NumberField",
-                       "props": {
-                           "unit": "USD",
-                           "payEnable": false,
-                           "bizAlias": "",
-                           "label": "Number input",
-                           "placeholder": "Enter a number",
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "required": false
-                       }
-                   }
-               ],
-               "componentType": "TableField",
-               "props": {
-                   "tableViewMode": "table", // Details entry mode. Enum values: list: list, table: table
-                   "verticalPrint": true, // Details print layout. true: vertical; false: horizontal
-                   "statField": [ // Calculate totals for number and amount components
-                       {
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "label": "Amount (USD)"
-                       },
-                       {
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "label": "Number input"
-                       }
-                   ],
-                   "bizAlias": "",
-                   "label": "Table",
-                   "componentId": "TableField_1MLEPEAQSXHC0"
-               }
-           }
-       ]
-   }
-   ```
-
-### Request Parameters
-
-   - `name`: Name of the approval form template.
-   - `description`: Description of the approval form template.
-   - `formComponents`: List of form components that defines the structure and fields of the approval form.
-   - `templateConfig`: Template configuration that controls how the approval form is displayed and behaves.
-
-### Response Fields
-
-   - `processCode`: Unique code of the approval template.
 2. **Create an approval instance**: Initiate an approval manually through the official OA Approval app, or call the new Server API [Create an approval instance](/open/development/create-an-approval-instance) with the template code `processCode` to initiate an approval instance and get its `instanceId`.
 
 ### Note
@@ -516,7 +217,6 @@ public void getAccessToken() throws Exception {
    {
        "processCode": "PROC-C512D64A-60F6-4F83-B708-xxx",
        "originatorUserId": "manager98xx",
-       "deptId": -1,
        "microappAgentId": 348925476,
        "formComponentValues": [
            {
@@ -678,7 +378,7 @@ public void getAccessToken() throws Exception {
 ### Implementation Checklist
 
 - ✅ The app's Client ID and Client Secret are obtained and stored securely.
-- ✅ OA Approval permissions (template read/write, instance read/write, task read/write) are requested and approved.
+- ✅ Grant the permissions listed for each API used in this workflow.
 - ✅ The access token API call succeeds, and the credential works normally within its validity period.
 - ✅ The approval template is created, and the processCode is saved to the business system configuration.
 - ✅ The approval instance is created, and the instanceId is available for subsequent task actions.
@@ -688,15 +388,15 @@ public void getAccessToken() throws Exception {
 
 ## FAQ
 
-- **Q1: What are the requirements for componentId in formComponents when I create an approval template?**
+- **Q1: How do I identify a form field when starting an instance?**
 
-  componentId must be unique within the form. It has no business meaning and only identifies the component. To use a business identifier, use the bizAlias field instead.
+  Read `schemaContent.items[].props` from the published template. For each submitted field, map `props.id` to `formComponentValues[].id` and `props.label` to `name`, then set `value` in the format required by the component. `schemaContent` describes the form; build the instance payload from its fields.
 - **Q2: What values does actionType in approvers support when I create an approval instance?**
 
   actionType supports values such as NONE (single approver), OR (any approver's acceptance approves the task), and AND (all approvers must accept). For details, see the API documentation.
 - **Q3: How do I get a processCode that I did not save?**
 
-  If you did not save the processCode returned when you created the approval template, sign in to the DingTalk OA Approval Admin Console to find it, or call the API that gets the template code.
+  Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings.
 - **Q4: Do I need to get the Drive space information before I upload approval attachments?**
 
   Yes. Before you add approval comment attachments, call the API that gets approval Drive space information to obtain the spaceId and upload permissions. Then upload the files to the Drive space through the JSAPI. Finally, call the API that adds an approval comment to associate the attachments.

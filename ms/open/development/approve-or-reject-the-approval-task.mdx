@@ -3,6 +3,10 @@ title: "Terima atau tolak tugasan kelulusan"
 description: "Panggil API DingTalk ini untuk menerima atau menolak satu tugasan kelulusan berdasarkan ID instans, ID tugas dan userId pengendali, lengkap dengan komen dan lampiran."
 ---
 
+<Note>
+Baca [butiran instans](/ms/open/development/obtains-the-details-of-a-single-approval-instance-pop) dan pilih tugas tertunda milik penerima semasa. Gunakan `taskId` dan `userId` tugas itu sebagai `taskId` dan `actionerUserId`, kemudian hantar `agree` atau `refuse` dalam huruf kecil. Selepas `success` dan `result` bernilai true, semak semula butiran. Jika langkah lain masih tertunda, instans terus berjalan.
+</Note>
+
 Panggil API ini untuk memproses satu tugasan kelulusan berdasarkan ID templat, ID instans kelulusan, ID nod tugasan dan userId pengendali yang ditentukan.
 
 ## Penerangan panggilan API
@@ -60,31 +64,23 @@ Panggil API ini untuk memproses satu tugasan kelulusan berdasarkan ID templat, I
 
 ### Contoh permintaan
 
-HTTP
+Tetapkan `ACCESS_TOKEN`, `INSTANCE_ID`, serta `CURRENT_USER_ID` penerima tugas dan `TASK_ID` angka daripada butiran instans. Tetapkan `DECISION` kepada `agree` atau `refuse`. Contoh ini menggunakan curl dan jq.
 
-```http
-POST /v1.0/workflow/processInstances/execute HTTP/1.1
-Host:api.dingtalk.io
-x-acs-dingtalk-access-token:6d1bxxxx
-Content-Type:application/json
-
-{
-  "processInstanceId" : "a171de6c-8bxxxx",
-  "remark" : "Diluluskan.",
-  "result" : "agree",
-  "actionerUserId" : "example-user-003",
-  "taskId" : 67583405630,
-  "file" : {
-    "photos" : [ "https://url1" ],
-    "attachments" : [ {
-      "spaceId" : "123",
-      "fileSize" : "1024",
-      "fileId" : "B1oQixxxx",
-      "fileName" : "Nama fail.",
-      "fileType" : "file"
-    } ]
-  }
+```bash
+set -eu
+endpoint=https://api.dingtalk.io/v1.0/workflow/processInstances
+details() {
+  curl -fsS --get "$endpoint" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+    --data-urlencode "processInstanceId=$INSTANCE_ID"
 }
+body=$(details | jq -e --arg id "$INSTANCE_ID" --arg actor "$CURRENT_USER_ID" \
+  --argjson task "$TASK_ID" --arg decision "$DECISION" '
+  select($decision == "agree" or $decision == "refuse")
+  | .result.tasks[] | select(.status == "RUNNING" and .userId == $actor and .taskId == $task)
+  | {processInstanceId: $id, taskId: .taskId, actionerUserId: .userId, result: $decision}')
+curl -fsS "$endpoint/execute" -H "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" --data "$body" | jq -e '.success == true and .result == true'
+details | jq '.result | {status, result, tasks: [.tasks[] | {taskId, status, result}]}'
 ```
 
 Java
@@ -107,7 +103,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -183,7 +179,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -293,7 +289,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -375,7 +371,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -465,7 +461,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -546,7 +542,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -617,7 +613,7 @@ namespace AlibabaCloud.SDK.Sample
 
 | Nama | Jenis | Penerangan |
 | --- | --- | --- |
-| result | Boolean | Sama ada tugasan kelulusan diterima:   - **true**: Diterima - **false**: Ditolak |
+| result | Boolean | Menunjukkan sama ada tindakan tugas berjaya. |
 | success | Boolean | Sama ada panggilan API berjaya. |
 
 ### Contoh isi respons

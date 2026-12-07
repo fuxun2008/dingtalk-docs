@@ -9,6 +9,27 @@ This guide walks developers through the full process of calling DingTalk Open Pl
 This example is based on an internal app and demonstrates how to retrieve user details from Contacts by calling the API. The same approach applies to other app types.
 </Note>
 
+## International approval API
+
+For international v1.0 approval APIs, use `https://api.dingtalk.io` and send the access token in `x-acs-dingtalk-access-token`. Use the host and authentication method documented for each legacy API. Do not substitute `oapi.dingtalk.io` for the v1.0 host.
+
+```bash
+curl --get "https://api.dingtalk.io/v1.0/workflow/processInstances" \
+  --header "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  --data-urlencode "processInstanceId=$INSTANCE_ID"
+```
+
+Check the HTTP status and the response fields defined by the endpoint. Starting an instance returns a top-level `instanceId`. Some writes return Boolean `success` and `result`. Query the instance when you need to confirm its final state.
+
+The Python `alibabacloud-dingtalk` workflow client (2.2.67) defaults to `api.dingtalk.com` when `endpoint` is empty. For international requests, set `endpoint` explicitly. Check the endpoint and region settings for the SDK version you use. The direct HTTP example above uses the international host.
+
+```python
+from alibabacloud_dingtalk.workflow_1_0.client import Client
+from alibabacloud_tea_openapi.models import Config
+
+client = Client(Config(protocol="https", endpoint="api.dingtalk.io"))
+```
+
 ## Prerequisites
 
 1. **Basic concepts**: Be familiar with the basic concepts of the DingTalk Open Platform and the documentation for each product module. See the basic concepts documentation for details.
@@ -76,8 +97,8 @@ After the call succeeds, an access token value is generated, as shown below:
 
 ```json
 {
-  "accessToken" : "fw8ef8we8f76e6f7s8dxxxx", # Core credential
-  "expireIn" : 7200 # Validity period (2 hours)
+  "accessToken" : "ACCESS_TOKEN",
+  "expireIn" : 7200
 }
 ```
 
@@ -104,11 +125,7 @@ After applying for the sensitive permission, integrate the authorization suite. 
 
 To retrieve user details, call the [Query user details](/open/development/query-user-details) API. You can use the DingTalk SDK or send an HTTP request directly. Choose the method that fits your needs.
 
-#### Option 1: Use the DingTalk SDK (recommended)
-
-<Note>
-Before using the DingTalk SDK, learn about the differences in the Server API, then download the corresponding SDK version. See the Server API differences documentation for details.
-</Note>
+#### Option 1: Use the DingTalk SDK
 
 1. Install the SDK (Python example)
 
@@ -119,23 +136,26 @@ Before using the DingTalk SDK, learn about the differences in the Server API, th
 
    ```python
    # -*- coding: utf-8 -*-
+   import os
    import dingtalk.api
 
-   req=dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+   access_token = os.environ["ACCESS_TOKEN"]
 
-   req.userid="zhangsan"  # Replace with the actual user ID
-   req.language="zh_CN"
+   req = dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+
+   req.userid = "zhangsan"  # Replace with the actual user ID
+   req.language = "zh_CN"
    try:
-   	resp= req.getResponse(access_token)
-   	print(resp)
-   except Exception,e:
-   	print(e)
+       resp = req.getResponse(access_token)
+       print(resp)
+   except Exception as e:
+       print(e)
    ```
 
 #### Option 2: Send an HTTP request directly
 
 ```bash
-curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
+curl -i "https://api.dingtalk.io/topapi/v2/user/get?access_token=$ACCESS_TOKEN" \
   -X 'POST' \
   -H 'Content-Type: application/json' \
   -d '{"userid":"Replace with the actual user ID","language":"zh_CN"}'
@@ -143,11 +163,11 @@ curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
 
 #### Successful response
 
-If the response contains `"errcode":"0"` and `"errmsg":"ok"`, the call succeeded.
+If the response contains `"errcode":0` and `"errmsg":"ok"`, the call succeeded.
 
 ```json
 {
-        "errcode":"0",
+        "errcode":0,
         "result":{
                 "extension":"{\"Hobby\":\"Travel\",\"Age\":\"24\"}",
                 "unionid":"z21HjQliSzpw0YWxxxxx",
@@ -177,7 +197,7 @@ If the response contains `"errcode":"0"` and `"errmsg":"ok"`, the call succeeded
                         "leader":"true",
                         "dept_id":"2"
                 },
-                "mobile":"13800138000",
+                "mobile":"REDACTED",
                 "active":"true",
                 "org_email":"test@xxx.com",
                 "telephone":"010-86123456-2345",
@@ -209,7 +229,7 @@ If the response contains `"errcode":"0"` and `"errmsg":"ok"`, the call succeeded
 
 After exchanging the `authCode` for a user-level `access_token`, call [Retrieve user profile from Contacts](/open/development/dingtalk-retrieve-user-information) to obtain the user's name, unionId, and other information.
 
-If the API returns 200, the call succeeded. The response is as follows:
+For this user-profile call, check the HTTP status and confirm that the returned user identifier matches the requested user.
 
 ```json
 {

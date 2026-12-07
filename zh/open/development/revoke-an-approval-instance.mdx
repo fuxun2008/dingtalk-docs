@@ -3,11 +3,14 @@ title: "撤销审批实例"
 description: "调用本接口，通过审批实例ID撤销正在流程中的审批实例，可指定操作人与终止说明。"
 ---
 
+<Warning>
+提交后至少等待 15 秒。若提前撤销收到 HTTP `400`、错误码 `820008`，请结合错误信息和 `requestid` 判断原因。仅在已满 15 秒、回查实例仍在审批中且符合撤销条件时重试；其他错误也可能返回此码。请显式传 `isSystem`。即使提交了非空 `remark`，回读操作记录时备注也可能为空。
+</Warning>
+
 调用本接口，撤销发起的处于流程中的审批实例。
 
 ## 接口调用说明
 
-- 审批发起15秒内不能撤销审批流程。
 - 当入参isSystem选择为false时（由指定的操作者终止），需要传发起人才能撤销。
 - 本接口只能撤销流程中的审批实例，不能撤销已审批完成的审批实例。
 - 调用本接口前，需要在[钉钉管理后台](https://oa.dingtalk.io/?lang=zh_CN)> **工作台 > 应用管理 > OA审批应用**，进入**OA审批管理后台**，找到**模板 > 高级设置 > 撤销/修改审批单** >勾选**允许提交人撤销审批中的审批单**，才能撤销审批实例，否则会报错`errcode:820008, success:false, errmsg:审批系统错误`，原因为【您没有任务处理的权限】。
@@ -36,7 +39,7 @@ description: "调用本接口，通过审批实例ID撤销正在流程中的审�
 | 名称 | 类型 | 是否必填 | 描述 |
 | --- | --- | --- | --- |
 | processInstanceId | String | 是 | 审批实例ID。   - 调用[发起审批实例](/zh/open/development/create-an-approval-instance)接口获取`InstanceId`参数值。 - 调用[获取审批实例ID列表](/zh/open/development/obtain-an-approval-list-of-instance-ids)接口获取`list`参数值。 |
-| isSystem | Boolean | 否 | 是否通过系统操作。   - **true**：由系统直接终止 - **false**：由指定的操作者终止（需要传发起人才能撤销） |
+| isSystem | Boolean | 显式传值 | 是否通过系统操作。   - **true**：由系统直接终止 - **false**：由指定的操作者终止（需要传发起人才能撤销） |
 | remark | String | 否 | 终止说明，最大长度1024字符。 |
 | operatingUserId | String | 否 | 操作人的userId。      当isSystem为false时，该参数必传（需要传发起人才能撤销）。 |
 
@@ -52,7 +55,7 @@ Content-Type:application/json
 
 {
   "processInstanceId" : "a171de6c-8bxxxx",
-  "isSystem" : true,
+  "isSystem" : false,
   "remark" : "终止说明。",
   "operatingUserId" : "example-user-003"
 }
@@ -78,7 +81,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -89,7 +92,7 @@ public class Sample {
         terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = "<your access token>";
         com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest()
                 .setProcessInstanceId("a171de6c-8bxxxx")
-                .setIsSystem(true)
+                .setIsSystem(false)
                 .setRemark("终止说明。")
                 .setOperatingUserId("example-user-003");
         try {
@@ -139,7 +142,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -151,7 +154,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='终止说明。',
             operating_user_id='example-user-003'
         )
@@ -171,7 +174,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='终止说明。',
             operating_user_id='example-user-003'
         )
@@ -213,7 +216,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -227,7 +230,7 @@ class Sample {
         $terminateProcessInstanceHeaders->xAcsDingtalkAccessToken = "<your access token>";
         $terminateProcessInstanceRequest = new TerminateProcessInstanceRequest([
             "processInstanceId" => "a171de6c-8bxxxx",
-            "isSystem" => true,
+            "isSystem" => false,
             "remark" => "终止说明。",
             "operatingUserId" => "example-user-003"
         ]);
@@ -278,7 +281,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -294,7 +297,7 @@ func _main (args []*string) (_err error) {
   terminateProcessInstanceHeaders.XAcsDingtalkAccessToken = tea.String("<your access token>")
   terminateProcessInstanceRequest := &dingtalkworkflow_1_0.TerminateProcessInstanceRequest{
     ProcessInstanceId: tea.String("a171de6c-8bxxxx"),
-    IsSystem: tea.Bool(true),
+    IsSystem: tea.Bool(false),
     Remark: tea.String("终止说明。"),
     OperatingUserId: tea.String("example-user-003"),
   }
@@ -355,7 +358,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -365,7 +368,7 @@ class Client {
     terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = '<your access token>';
     let terminateProcessInstanceRequest = new dingtalkworkflow_1_0.TerminateProcessInstanceRequest({
       processInstanceId: 'a171de6c-8bxxxx',
-      isSystem: true,
+      isSystem: false,
       remark: '终止说明。',
       operatingUserId: 'example-user-003',
     });
@@ -419,7 +422,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -431,7 +434,7 @@ namespace AlibabaCloud.SDK.Sample
             AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest
             {
                 ProcessInstanceId = "a171de6c-8bxxxx",
-                IsSystem = true,
+                IsSystem = false,
                 Remark = "终止说明。",
                 OperatingUserId = "example-user-003",
             };
@@ -493,7 +496,8 @@ Content-Type:application/json
 | 400 | invalidParameter | 撤销审批实例参数错误 | 撤销审批实例参数错误 |
 | 400 | userNotExist | 用户不存在 | 请检查operatingUserId参数是否正确 |
 | 400 | aflowProcessInstNotExist | 审批实例不存在 | 请检查processInstanceId参数是否正确 |
-| 400 | aflowProcessInstStatusException | %s | 审批单状态异常，具体可能为：提交审批单后15秒内不能进行撤回、审批单已结束等 |
+| 400 | 820008 | 实例当前状态不允许撤销。 | 提交未满 15 秒，或发生其他审批系统错误。请结合错误消息与请求 ID 判断能否重试。 |
+| 400 | aflowProcessInstStatusException | 实例当前状态不允许撤销。 | 审批单状态异常，具体可能为：提交审批单后15秒内不能进行撤回、审批单已结束等 |
 | 400 | invalidInstanceId | 审批实例ID不能为空 | 请检查processInstanceId参数是否正确 |
 | 400 | invalidInstanceTerminateIsSystem | 撤销审批实例，是否通过系统操作参数不能为空 | 撤销审批实例，是否通过系统操作参数不能为空 |
 | 400 | invalidInstanceTerminateOperatingUserId | 撤销审批实例，当isSystem为false时，操作人的userId不能为空 | 撤销审批实例，当isSystem为false时，操作人的userId不能为空 |

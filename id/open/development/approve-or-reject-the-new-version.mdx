@@ -112,7 +112,6 @@ Arsitektur teknis solusi ini mencakup komponen inti berikut:
 - **Persiapan Aplikasi:** Selesaikan [pembuatan dan konfigurasi Aplikasi](/id/open/dingstart/create-application), lalu dapatkan Client ID dan Client Secret.
 - **Persyaratan izin:** Miliki izin Admin Organisasi atau Sub Admin DingTalk, lalu ajukan izin API berikut:
 
-  - `Workflow.Form.Write` (izin tulis templat alur kerja)
   - `Workflow.Instance.Write` (izin tulis instans persetujuan)
   - `Workflow.Instance.Read` (izin baca instans persetujuan)
 - **Lingkungan pengembangan:** Instal lingkungan pengembangan Java (JDK 1.6 atau lebih baru) dan alat build Maven.
@@ -128,7 +127,8 @@ Langkah 3: Dapatkan Kredensial akses Aplikasi. Lihat [Mendapatkan access token A
 
 Langkah 4: Panggil API Persetujuan OA:
 
-1. Panggil Server API baru [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk mendapatkan kode templat unik `processCode`.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
+
 2. Dengan `processCode`, panggil Server API baru [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) untuk memulai instans persetujuan dan mendapatkan `instanceId` instans persetujuan.
 
 ### Catatan
@@ -155,7 +155,6 @@ Langkah 4: Panggil API Persetujuan OA:
 1. Di halaman detail Aplikasi, klik **Kelola izin**.
 2. Masukkan pengenal izin berikut di kotak pencarian izin, lalu ajukan:
 
-   - `Workflow.Form.Write` (izin tulis templat alur kerja): Membuat dan memperbarui templat formulir persetujuan.
    - `Workflow.Instance.Write` (izin tulis instans persetujuan): Memulai dan mengeksekusi instans persetujuan.
    - `Workflow.Instance.Read` (izin baca instans persetujuan): Mengkueri detail instans persetujuan.
 
@@ -171,13 +170,13 @@ Gunakan Client ID dan Client Secret dari Langkah 1 untuk mendapatkan Kredensial 
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -189,219 +188,15 @@ public void getAccessToken() throws Exception {
 
 ### Langkah 4: Panggil API inti
 
-1. **Buat atau perbarui templat formulir persetujuan**: Panggil Server API baru [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk mendapatkan kode templat unik `processCode`.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 
-### Catatan
-
-   Jika Anda tidak menyimpan `processCode` yang dikembalikan API, cari kode tersebut sesuai petunjuk di [processCode](/id/open/development/workflow-overview).
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. Kontrol teks satu baris
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("Masukkan")
-                   .setLabel("Nama Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. Kontrol teks multi-baris
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("Masukkan")
-                   .setLabel("Deskripsi Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           //3. Kontrol pilih banyak
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("Penting");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("Normal");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("Tag Pelanggan")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           //4. Kontrol rentang tanggal
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"Waktu Mulai Minat Pelanggan\",\"Waktu Selesai Minat Pelanggan\"]")
-                   .setUnit("Jam")
-                   .setPlaceholder("Pilih waktu")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           //5. Kontrol rincian
-           // Statistik sub-kontrol rincian
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Input Angka");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Jumlah (CNY)");
-
-           // Sub-kontrol rincian
-           //5.1 Kolom teks satu baris pada rincian
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("Nama");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           //5.2 Kolom jumlah uang pada rincian
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("Harga Satuan (CNY)");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           //5.3 Kolom angka pada rincian
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Kuantitas");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           //5.4 Komponen formula
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Total")
-                   .setPlaceholder("Dihitung otomatis")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("Detail")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. Kontrol kontak
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("Kontak")
-                   .setPlaceholder("Pilih kontak")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. Kontrol departemen
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("Departemen Kontak")
-                   .setPlaceholder("Pilih departemen")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. Kontrol provinsi/kota/distrik
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("Alamat Pelanggan")
-                   .setPlaceholder("Pilih")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           //9. Kontrol pilih tunggal
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("Mendesak");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("Standar");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("Prioritas Persetujuan")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("Formulir Pelanggan")
-                   .setDescription("Formulir Pelanggan")
-                   // Jika processCode diisi, templat akan diperbarui; jika tidak, templat baru akan dibuat. Contoh ini membuat templat baru.
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err berisi atribut code dan message untuk membantu menemukan masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err berisi atribut code dan message untuk membantu menemukan masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### Parameter permintaan:
-
-   - `name`: Nama templat formulir persetujuan.
-   - `description`: Deskripsi templat.
-   - `formComponents`: Array kontrol formulir, termasuk jenis, label, aturan validasi, dan pengaturan lain untuk setiap kolom.
-
-### Kolom respons:
-
-   - `processCode`: Kode unik templat formulir persetujuan, digunakan untuk memulai instans persetujuan.
 2. **Mulai instans persetujuan**: Dengan `processCode`, panggil Server API baru [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) untuk memulai instans persetujuan. Tetapkan pengaju, penyetuju (mendukung persetujuan bersama atau persetujuan salah satu), penerima CC, dan nilai kolom formulir, lalu dapatkan `instanceId` instans persetujuan.
 
    ```java
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -545,7 +340,7 @@ public void getAccessToken() throws Exception {
    public void instanceIdsQuery() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders();
            listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -583,7 +378,7 @@ public void getAccessToken() throws Exception {
    public void processInstancesInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders getProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders();
            getProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -628,7 +423,7 @@ public void getAccessToken() throws Exception {
      public void processInstancesExecute() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ExecuteProcessInstanceHeaders executeProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ExecuteProcessInstanceHeaders();
            executeProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -696,15 +491,15 @@ public void getAccessToken() throws Exception {
 
 ## FAQ
 
-- **T1: Apa persyaratan componentId dalam formComponents saat membuat templat persetujuan?**
+- **T1: Bagaimana cara mengenali bidang formulir saat memulai instans?**
 
-  componentId harus unik di dalam formulir dan tidak memiliki makna bisnis. componentId hanya berfungsi untuk mengidentifikasi kontrol. Untuk menggunakan pengenal bisnis, gunakan kolom bizAlias.
+  Baca `schemaContent.items[].props` dari templat yang dipublikasikan. Petakan `props.id` ke `formComponentValues[].id` dan `props.label` ke `name`, lalu isi `value` sesuai format komponen. Gunakan bidang definisi `schemaContent` untuk menyusun permintaan instans.
 - **T2: Nilai apa saja yang didukung actionType dalam approvers saat memulai instans persetujuan?**
 
   actionType mendukung nilai seperti NONE (satu penyetuju), OR (persetujuan salah satu: disetujui jika salah satu penyetuju menerima), dan AND (persetujuan bersama: semua penyetuju harus menerima). Lihat dokumentasi API untuk detailnya.
 - **T3: Bagaimana cara mendapatkan processCode yang tidak saya simpan?**
 
-  Jika Anda tidak menyimpan processCode yang dikembalikan saat membuat templat persetujuan, masuk ke Admin Console Persetujuan OA DingTalk untuk menemukannya, atau panggil API yang mengambil kode templat.
+  Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 - **T4: Apa persyaratan actionerUserId saat mengeksekusi tugas persetujuan?**
 
   actionerUserId harus berupa userId pengguna yang ditetapkan pada node persetujuan saat ini; jika tidak, tindakan akan gagal.

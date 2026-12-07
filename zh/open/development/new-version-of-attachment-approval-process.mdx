@@ -95,7 +95,6 @@ description: "调用本接口实现审批附件在钉钉端的在线预览与安
 - **应用准备**： 已完成[应用创建与配置](/zh/open/dingstart/create-application)流程，获取应用 Client ID 和 Client Secret。
 - **权限要求**： 拥有钉钉企业管理员或子管理员权限，并申请以下接口权限：
 
-  - `Workflow.Form.Write`（工作流模板写权限）
   - `Workflow.Instance.Write`（审批实例写入权限）
   - `Workflow.Instance.Read`（审批实例读取权限）
 - **开发环境**： 已安装Java开发环境（JDK1.6及以上）及Maven构建工具。
@@ -113,10 +112,8 @@ description: "调用本接口实现审批附件在钉钉端的在线预览与安
 
 1. 调用服务端API-[获取审批钉盘空间信息](/zh/open/development/obtains-the-information-about-approval-nail-disk)接口，获取审批钉盘空间`spaceId`。
 2. 调用客户端JSAPI-上传附件到钉盘/从钉盘选择文件接口，获取文件基本信息。
-3. 获取模板的唯一编码`processCode`。
+3. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 
-   - 通过[钉钉管理后台](https://oa.dingtalk.io/index.htm?lang=zh_CN#/microApp/microAppListNew)-OA审批-打开对应审批模板获取。
-   - 调用服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，创建审批模板获取`processCode`。
 4. 调用服务端API-[发起审批实例](/zh/open/development/create-an-approval-instance)接口发起审批，获取审批实例`instanceId`。
 5. 根据审批实例`instanceId`，调用服务端API-[获取单个审批实例详情](/zh/open/development/obtains-the-details-of-a-single-approval-instance-pop)接口获取审批实例详情中的`fileId`。
 6. 审批附件操作：
@@ -148,7 +145,6 @@ description: "调用本接口实现审批附件在钉钉端的在线预览与安
 1. 在应用详情页，单击**权限管理**。
 2. 在权限搜索框中输入以下权限标识并申请：
 
-   - `Workflow.Form.Write`（工作流模板写权限）：用于创建和更新审批表单模板
    - `Workflow.Instance.Write`（审批实例写入权限）：用于发起和执行审批实例
    - `Workflow.Instance.Read`（审批实例读取权限）：用于查询审批实例详情
 
@@ -164,13 +160,13 @@ description: "调用本接口实现审批附件在钉钉端的在线预览与安
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -188,7 +184,7 @@ public void getAccessToken() throws Exception {
    public void ProcessSpaceInfo() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders getAttachmentSpaceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders();
            getAttachmentSpaceHeaders.xAcsDingtalkAccessToken ="accessToken";
@@ -228,71 +224,15 @@ public void getAccessToken() throws Exception {
 ### 重要
 
    调用该方法前，需要调用[获取审批钉盘空间信息](/zh/open/development/obtains-the-information-about-approval-nail-disk)进行授权操作。
-3. **获取审批模板编码** `processCode`：有2种方式可以获取模板的唯一编码`processCode`：
+3. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 
-   - **方式一**：通过[钉钉管理后台](https://aflow.dingtalk.io/dingtalk/web/query/dashboard?dinghash=aflowSetting#/aflowSetting)-OA审批-打开对应审批模板获取，可参考[processCode](/zh/open/development/workflow-overview)说明。
-   - **方式二**：调用服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，创建审批模板获取`processCode`。
-
-     ```java
-      public void createProcessTemplate() throws Exception {
-             Config config = new Config();
-             config.protocol = "https";
-             config.regionId = "central";
-             com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-             FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-             formCreateHeaders.xAcsDingtalkAccessToken = "accessToken"；
-
-             // 1. 单行输入控件
-             FormComponentProps formComponentProps = new FormComponentProps()
-                     .setComponentId("DDAttachment-sys1001")
-                     .setLabel("附件");
-             FormComponent formComponent = new FormComponent()
-                     .setComponentType("DDAttachment")
-                     .setProps(formComponentProps);
-
-             FormCreateRequest formCreateRequest = new FormCreateRequest()
-                     .setName("审批附件表单")
-                     .setDescription("测试审批附件组件")
-                     //有参数processCode时为更新模板，无参数processCode时，为创建模板，该示例为创建模板
-                     //.setProcessCode("PROC-42928B7C-****-****-****-B52B4E1702FC")
-                     .setFormComponents(java.util.Arrays.asList(
-                             formComponent
-                     ));
-             try {
-                 FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-                 System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-             } catch (TeaException err) {
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err 中含有 code 和 message 属性，可帮助开发定位问题
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             } catch (Exception _err) {
-                 TeaException err = new TeaException(_err.getMessage(), _err);
-                 if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                     // err 中含有 code 和 message 属性，可帮助开发定位问题
-                     System.out.println(err.code);
-                     System.out.println(err.message);
-                 }
-             }
-         }
-     ```
-
-### 请求参数：
-
-     - `name`：审批表单名称。
-     - `formComponents`：表单组件列表，包含附件组件类型和属性。
-
-### 返回字段：
-
-     - `processCode`：审批模板唯一编码。
 4. **发起审批实例**：调用服务端API-[发起审批实例](/zh/open/development/create-an-approval-instance)接口发起审批，获取审批实例`instanceId`。
 
    ```java
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -372,7 +312,7 @@ public void getAccessToken() throws Exception {
     public void processInstancesInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders getProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders();
            getProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -411,7 +351,7 @@ public void getAccessToken() throws Exception {
     public void spaceAuthDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders addApproveDentryAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.AddApproveDentryAuthHeaders();
            addApproveDentryAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -458,7 +398,7 @@ public void getAccessToken() throws Exception {
    public void processFileDownload() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders grantProcessInstanceForDownloadFileHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GrantProcessInstanceForDownloadFileHeaders();
            grantProcessInstanceForDownloadFileHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -467,7 +407,7 @@ public void getAccessToken() throws Exception {
                    .setFileId("68********11");
            try {
                GrantProcessInstanceForDownloadFileResponse grantProcessInstanceForDownloadFileResponse = client.grantProcessInstanceForDownloadFileWithOptions(grantProcessInstanceForDownloadFileRequest, grantProcessInstanceForDownloadFileHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(grantProcessInstanceForDownloadFileResponse.getBody()));
+               String downloadUri = grantProcessInstanceForDownloadFileResponse.getBody().getResult().getDownloadUri();
            } catch (TeaException err) {
                if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
                    // err 中含有 code 和 message 属性，可帮助开发定位问题
@@ -499,7 +439,7 @@ public void getAccessToken() throws Exception {
     public void authPreview() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders getSpaceWithDownloadAuthHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetSpaceWithDownloadAuthHeaders();
            getSpaceWithDownloadAuthHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -547,7 +487,7 @@ public void getAccessToken() throws Exception {
 ### 实施完成检查清单
 
 - ✅ 应用凭证获取并配置完成。
-- ✅ 接口权限 Workflow.Form.Write、Workflow.Instance.Write、Workflow.Instance.Read 已申请。
+- ✅ 按本流程实际调用的接口开通所需权限。
 - ✅ accessToken 获取接口调通。
 - ✅ 审批钉盘空间 spaceId 获取成功。
 - ✅ 附件上传 JSAPI 调通并获取 fileId。

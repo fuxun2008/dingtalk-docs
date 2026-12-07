@@ -9,6 +9,27 @@ Panduan ini membimbing pembangun melalui keseluruhan proses memanggil API Platfo
 Contoh ini berdasarkan aplikasi dalaman dan menunjukkan cara mendapatkan butiran pengguna daripada Kenalan dengan memanggil API. Pendekatan yang sama turut digunakan untuk jenis aplikasi lain.
 </Note>
 
+## API kelulusan antarabangsa
+
+API kelulusan v1.0 antarabangsa menggunakan `https://api.dingtalk.io` dan pengepala `x-acs-dingtalk-access-token`. Rujuk dokumentasi setiap API lama untuk hos dan kaedah pengesahannya. Jangan gantikan hos v1.0 dengan `oapi.dingtalk.io`.
+
+```bash
+curl --get "https://api.dingtalk.io/v1.0/workflow/processInstances" \
+  --header "x-acs-dingtalk-access-token: $ACCESS_TOKEN" \
+  --data-urlencode "processInstanceId=$INSTANCE_ID"
+```
+
+Semak status HTTP dan medan respons yang ditetapkan oleh API. Penciptaan instans mengembalikan `instanceId` peringkat teratas. Sesetengah operasi tulis mengembalikan nilai Boolean `success` dan `result`. Semak butiran instans untuk mengesahkan status akhir.
+
+Klien workflow Python `alibabacloud-dingtalk` 2.2.67 menggunakan `api.dingtalk.com` apabila `endpoint` kosong. Untuk permintaan antarabangsa, nyatakan `endpoint` secara eksplisit. Semak tetapan titik akhir dan rantau bagi versi SDK anda. Contoh HTTP di atas menggunakan hos antarabangsa.
+
+```python
+from alibabacloud_dingtalk.workflow_1_0.client import Client
+from alibabacloud_tea_openapi.models import Config
+
+client = Client(Config(protocol="https", endpoint="api.dingtalk.io"))
+```
+
 ## Prasyarat
 
 1. **Konsep asas**: Kenali konsep asas Platform Terbuka DingTalk serta dokumentasi bagi setiap modul produk. Rujuk dokumentasi konsep asas untuk maklumat lanjut.
@@ -76,8 +97,8 @@ Selepas panggilan berjaya, nilai access token akan dijana, seperti yang ditunjuk
 
 ```json
 {
-  "accessToken" : "fw8ef8we8f76e6f7s8dxxxx", # Kelayakan utama
-  "expireIn" : 7200 # Tempoh sah (2 jam)
+  "accessToken" : "ACCESS_TOKEN",
+  "expireIn" : 7200
 }
 ```
 
@@ -104,11 +125,7 @@ Selepas memohon kebenaran sensitif, integrasikan kit kebenaran. Apabila pengguna
 
 Untuk mendapatkan butiran pengguna, panggil API [Tanya butiran pengguna](/ms/open/development/query-user-details). Anda boleh menggunakan SDK DingTalk atau menghantar permintaan HTTP secara terus. Pilih kaedah yang sesuai dengan keperluan anda.
 
-#### Pilihan 1: Gunakan SDK DingTalk (disyorkan)
-
-<Note>
-Sebelum menggunakan SDK DingTalk, ketahui perbezaan dalam Server API, kemudian muat turun versi SDK yang sepadan. Rujuk dokumentasi perbezaan Server API untuk maklumat lanjut.
-</Note>
+#### Pilihan 1: Gunakan SDK DingTalk
 
 1. Pasang SDK (contoh Python)
 
@@ -119,23 +136,26 @@ Sebelum menggunakan SDK DingTalk, ketahui perbezaan dalam Server API, kemudian m
 
    ```python
    # -*- coding: utf-8 -*-
+   import os
    import dingtalk.api
 
-   req=dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+   access_token = os.environ["ACCESS_TOKEN"]
 
-   req.userid="zhangsan"  # Ganti dengan ID pengguna sebenar
-   req.language="zh_CN"
+   req = dingtalk.api.OapiV2UserGetRequest("https://api.dingtalk.io/topapi/v2/user/get")
+
+   req.userid = "zhangsan"  # Ganti dengan ID pengguna sebenar
+   req.language = "zh_CN"
    try:
-   	resp= req.getResponse(access_token)
-   	print(resp)
-   except Exception,e:
-   	print(e)
+       resp = req.getResponse(access_token)
+       print(resp)
+   except Exception as e:
+       print(e)
    ```
 
 #### Pilihan 2: Hantar permintaan HTTP secara terus
 
 ```bash
-curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
+curl -i "https://api.dingtalk.io/topapi/v2/user/get?access_token=$ACCESS_TOKEN" \
   -X 'POST' \
   -H 'Content-Type: application/json' \
   -d '{"userid":"Ganti dengan ID pengguna sebenar","language":"zh_CN"}'
@@ -143,11 +163,11 @@ curl -i 'https://api.dingtalk.io/topapi/v2/user/get' \
 
 #### Respons berjaya
 
-Jika respons mengandungi `"errcode":"0"` dan `"errmsg":"ok"`, panggilan berjaya.
+Jika respons mengandungi `"errcode":0` dan `"errmsg":"ok"`, panggilan berjaya.
 
 ```json
 {
-        "errcode":"0",
+        "errcode":0,
         "result":{
                 "extension":"{\"Hobi\":\"Mengembara\",\"Umur\":\"24\"}",
                 "unionid":"z21HjQliSzpw0YWxxxxx",
@@ -177,7 +197,7 @@ Jika respons mengandungi `"errcode":"0"` dan `"errmsg":"ok"`, panggilan berjaya.
                         "leader":"true",
                         "dept_id":"2"
                 },
-                "mobile":"13800138000",
+                "mobile":"REDACTED",
                 "active":"true",
                 "org_email":"test@xxx.com",
                 "telephone":"010-86123456-2345",
@@ -209,7 +229,7 @@ Jika respons mengandungi `"errcode":"0"` dan `"errmsg":"ok"`, panggilan berjaya.
 
 Selepas menukar `authCode` kepada `access_token` peringkat pengguna, panggil [Dapatkan profil pengguna daripada Kenalan](/ms/open/development/dingtalk-retrieve-user-information) untuk mendapatkan nama pengguna, unionId, dan maklumat lain.
 
-Jika API mengembalikan 200, panggilan berjaya. Responsnya adalah seperti berikut:
+Untuk profil pengguna ini, semak status HTTP dan pastikan ID pengguna dalam respons sepadan dengan pengguna yang diminta.
 
 ```json
 {

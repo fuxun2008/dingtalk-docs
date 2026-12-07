@@ -45,20 +45,37 @@ description: "承認フローコード・部門・ユーザーをもとに、承
 
 ### 自選ノードの有無の判断
 
-#### 自選ノードがある場合
+予測後に `result.workflowActivityRules` の各ノードを確認します。`isTargetSelect` は申請者が担当者を選ぶノードか、`workflowActor.required` はその選択が必須かを示します。下の例では必須ノードで候補者を 1 人選び、`targetSelectActioners` を[開始リクエスト](/ja/open/development/create-an-approval-instance)に渡します。選択がない場合は配列を省略します。
 
-この API を呼び出します。返される情報に、`activityType` フィールドの値が `target_select` であるノードが含まれます。
+```json
+{
+  "result": {
+    "isForecastSuccess": true,
+    "workflowActivityRules": [
+      {
+        "isTargetSelect": true,
+        "workflowActor": {
+          "actorKey": "example-node",
+          "required": true
+        }
+      }
+    ]
+  }
+}
+```
 
-この API を **承認インスタンスの作成** API と組み合わせて使用する場合は、次の点に注意してください。
-
-- 該当ノードの `actorKey` フィールドの値を、承認インスタンスの作成 API の actionerKey パラメータとして使用します。
-- `actorSelectionRange` 内の `workNo` フィールドの値を、承認インスタンスの作成 API の `actionerUserIds` パラメータとして使用します。
-
-  承認フローのデザイナーでは、**フロー設計** ステップ（**基本設定** > **フォーム設計** > **フロー設計** > **高度な設定**）で自選ノードを設定します。例のフローは **申請者** > **自選ノード**（タイプ：**申請者が選択**）> **承認者** の順に構成されています。
-
-#### 自選ノードがない場合
-
-この API を呼び出します。返される情報に、`activityType` フィールドの値が `target_approval` であるノードは含まれません。
+```json
+{
+  "targetSelectActioners": [
+    {
+      "actionerKey": "example-node",
+      "actionerUserIds": [
+        "SELECTED_USER_ID"
+      ]
+    }
+  ]
+}
+```
 
 ## リクエスト
 
@@ -81,7 +98,7 @@ description: "承認フローコード・部門・ユーザーをもとに、承
 
 | 名前 | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
-| processCode | String | はい | 承認フローの一意のコードです。[承認フォームテンプレートの作成または更新](/ja/open/development/create-an-approval-form-template) API を呼び出して取得します。[OA承認の概要 - 用語集](/ja/open/development/workflow-overview) も参照してください。 |
+| processCode | String | はい | 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。 |
 | deptId | Integer | はい | 承認フォームを送信する社員の部門 ID です。[部門リストの取得](/ja/open/development/user-management-acquires-the-list-departments) API を呼び出して取得します。 |
 | userId | String | はい | 承認フォームを送信する社員の userId です。[部門のユーザー ID リストの取得](/ja/open/development/query-the-list-of-department-userids) API を呼び出して取得します。 |
 | formComponentValues | Array | はい | フォームコントロールのデータリストです。最大長：150。 |
@@ -240,7 +257,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         Config config = new Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -328,7 +345,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -466,7 +483,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -557,7 +574,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -658,7 +675,7 @@ export default class Client {
   static createClient(): dingtalkworkflow_1_0 {
     let config = new $OpenApi.Config({ });
     config.protocol = "https";
-    config.regionId = "central";
+    config.endpoint = "api.dingtalk.io";
     return new dingtalkworkflow_1_0(config);
   }
 
@@ -746,7 +763,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -845,7 +862,7 @@ using namespace std;
 Alibabacloud_Dingtalkworkflow_1_0::Client createClient() {
   shared_ptr<Alibabacloud_OpenApi::Config> config = make_shared<Alibabacloud_OpenApi::Config>();
   config->protocol = make_shared<string>("https");
-  config->regionId = make_shared<string>("central");
+  config->endpoint = make_shared<string>("api.dingtalk.io");
   return Alibabacloud_Dingtalkworkflow_1_0::Client(config);
 }
 
@@ -913,7 +930,7 @@ int main(int argc, char *args[]) {
 | processCode | String | フォームの一意のコードです。 |
 | userId | String | ユーザー ID です。 |
 | processId | Long | フロー ID です。現在は使用されていません。 |
-| isStaticWorkflow | Boolean | 静的なフローかどうかです。   - **true**: - **false**: |
+| isStaticWorkflow | Boolean | 静的フローのフラグです。実際の経路は予測されたノードを参照してください。この値だけでは条件分岐の有無を判定できません。 |
 | workflowActivityRules | Array | 作業フローのノードルールです。 |
 | activityId | String | ノード ID です。現在は使用されていません。 |
 | prevActivityId | String | フロー内の前のノードの ID です。 |

@@ -81,7 +81,6 @@ Seni bina teknikal penyelesaian ini merangkumi komponen teras berikut:
 - **Penyediaan aplikasi:** Lengkapkan proses [Penciptaan dan konfigurasi aplikasi](/ms/open/dingstart/create-application) dan dapatkan client ID serta Client Secret.
 - **Keperluan kebenaran:** Miliki kebenaran Admin Organisasi atau Sub Admin DingTalk, dan mohon kebenaran API berikut:
 
-  - `Workflow.Form.Write` (kebenaran tulis templat aliran kerja)
   - `Workflow.Form.Read` (kebenaran baca templat aliran kerja)
   - `Workflow.Instance.Write` (kebenaran tulis Instans aliran kerja)
   - `Workflow.Instance.Read` (kebenaran baca Instans aliran kerja)
@@ -98,7 +97,8 @@ Langkah 3: Dapatkan Kredensial akses aplikasi. Lihat [Dapatkan Access Token Apli
 
 Langkah 4: Panggil API Kelulusan OA:
 
-1. Panggil Server API baharu [Cipta atau kemas kini templat borang kelulusan](/ms/open/development/create-an-approval-form-template) untuk mendapatkan kod templat unik `processCode`.
+1. Konfigurasi dan terbitkan templat dalam konsol pentadbir kelulusan. Salin `processCode` daripada tetapan asas templat yang telah diterbitkan.
+
 2. Selepas mencipta beberapa templat borang kelulusan, panggil Server API baharu [Dapatkan semua borang yang boleh diurus bagi organisasi semasa](/ms/open/development/get-all-manageable-forms-for-the-current-enterprise) untuk mendapatkan semua borang kelulusan yang boleh diurus oleh pengguna dalam organisasi semasa. Pengguna yang ditetapkan oleh userId mesti mempunyai kebenaran Kelulusan OA bagi organisasi tersebut.
 3. Selepas mencipta beberapa templat borang kelulusan, panggil Server API baharu [Dapatkan senarai borang kelulusan yang boleh dilihat oleh pengguna tertentu](/ms/open/development/obtains-a-list-of-approval-forms-visible-to-the-specified) untuk mendapatkan borang kelulusan yang boleh dilihat oleh pengguna tersebut.
 4. Panggil Server API baharu [Cipta instans kelulusan](/ms/open/development/create-an-approval-instance) dengan kod templat `processCode` untuk mencipta instans kelulusan dan mendapatkan `instanceId`nya.
@@ -123,7 +123,6 @@ Langkah 4: Panggil API Kelulusan OA:
 1. Pada halaman butiran aplikasi, klik **Urus kebenaran**.
 2. Masukkan pengecam kebenaran berikut dalam kotak carian kebenaran dan mohon kebenaran tersebut:
 
-   - `Workflow.Form.Write` (kebenaran tulis templat aliran kerja): Mencipta atau mengemas kini templat borang kelulusan.
    - `Workflow.Form.Read` (kebenaran baca templat aliran kerja): Mendapatkan borang organisasi yang boleh diurus dan senarai borang yang boleh dilihat pengguna.
    - `Workflow.Instance.Write` (kebenaran tulis Instans aliran kerja): Mencipta instans kelulusan.
    - `Workflow.Instance.Read` (kebenaran baca Instans aliran kerja): Mendapatkan bilangan kelulusan tertunda pengguna.
@@ -140,13 +139,13 @@ Gunakan Client ID dan Client Secret daripada Langkah 1 untuk mendapatkan Kredens
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -158,211 +157,8 @@ public void getAccessToken() throws Exception {
 
 ### Langkah 4: Panggil API teras
 
-1. Cipta atau kemas kini templat borang kelulusan: Panggil Server API baharu [Cipta atau kemas kini templat borang kelulusan](/ms/open/development/create-an-approval-form-template) untuk mendapatkan kod templat unik `processCode`.
+1. Konfigurasi dan terbitkan templat dalam konsol pentadbir kelulusan. Salin `processCode` daripada tetapan asas templat yang telah diterbitkan.
 
-### Nota
-
-   Jika anda tidak menyimpan `processCode` yang dikembalikan oleh API, cari kod tersebut seperti yang diterangkan dalam [processCode](/ms/open/development/workflow-overview).
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. Kawalan Teks satu baris
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("Masukkan")
-                   .setLabel("Nama Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. Kawalan Teks pelbagai baris
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("Masukkan")
-                   .setLabel("Penerangan Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           //3. Kawalan Pilih Banyak
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("Penting");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("Biasa");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("Tag Pelanggan")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           //4. Kawalan julat tarikh
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"Masa Mula Minat Pelanggan\",\"Masa Tamat Minat Pelanggan\"]")
-                   .setUnit("Jam")
-                   .setPlaceholder("Pilih masa")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           //5. Kawalan butiran
-           // Statistik untuk kawalan anak butiran
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Input Nombor");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Amaun (CNY)");
-
-           // Kawalan anak butiran
-           //5.1 Medan Teks satu baris butiran
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("Nama");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           //5.2 Medan amaun butiran
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("Harga Seunit (CNY)");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           //5.3 Medan nombor butiran
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Kuantiti");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           //5.4 Komponen Formula
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Jumlah")
-                   .setPlaceholder("Dikira secara automatik")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("Butiran")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. Kawalan Kenalan
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("Kenalan")
-                   .setPlaceholder("Pilih kenalan")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. Kawalan Jabatan
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("Jabatan Kenalan")
-                   .setPlaceholder("Pilih jabatan")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. Kawalan wilayah/bandar/daerah
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("Alamat Pelanggan")
-                   .setPlaceholder("Pilih")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           //9. Kawalan pilihan tunggal
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("Segera");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("Biasa");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("Status Permohonan Kelulusan")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("Borang Pelanggan")
-                   .setDescription("Borang Pelanggan")
-                   // Jika processCode ditetapkan, templat dikemas kini; jika tidak, templat baharu dicipta. Contoh ini mencipta templat.
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err mengandungi atribut code dan message untuk membantu mengenal pasti masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err mengandungi atribut code dan message untuk membantu mengenal pasti masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### Parameter permintaan
-
-   - `name`: Nama borang kelulusan.
-   - `description`: Penerangan borang.
-
-### Medan respons
-
-   - `processCode`: Kod unik templat borang kelulusan.
 2. **Dapatkan semua borang yang boleh diurus bagi organisasi semasa**: Selepas mencipta beberapa templat borang kelulusan, panggil Server API baharu [Dapatkan semua borang yang boleh diurus bagi organisasi semasa](/ms/open/development/get-all-manageable-forms-for-the-current-enterprise) untuk mendapatkan semua borang kelulusan yang boleh diurus oleh pengguna dalam organisasi semasa.
 
 ### Nota
@@ -373,7 +169,7 @@ public void getAccessToken() throws Exception {
    public void processManagementTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders getManageProcessByStaffIdHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetManageProcessByStaffIdHeaders();
            getManageProcessByStaffIdHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -412,7 +208,7 @@ public void getAccessToken() throws Exception {
    public void processUserVisibilitieTemplates() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders listUserVisibleBpmsProcessesHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListUserVisibleBpmsProcessesHeaders();
            listUserVisibleBpmsProcessesHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -453,7 +249,7 @@ public void getAccessToken() throws Exception {
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -597,7 +393,7 @@ public void getAccessToken() throws Exception {
    public void processInstanceIdsQuery() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders listProcessInstanceIdsHeaders = new com.aliyun.dingtalkworkflow_1_0.models.ListProcessInstanceIdsHeaders();
            listProcessInstanceIdsHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -646,7 +442,7 @@ public void getAccessToken() throws Exception {
    public void processTodoTasksNumbers() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders getUserTodoTaskSumHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetUserTodoTaskSumHeaders();
            getUserTodoTaskSumHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -683,7 +479,7 @@ public void getAccessToken() throws Exception {
 ### Senarai semak pelaksanaan
 
 - ✅ Aplikasi telah dicipta, dan Client ID serta Client Secret telah diperoleh.
-- ✅ Kebenaran `Workflow.Form.Write`, `Workflow.Form.Read`, `Workflow.Instance.Write` dan `Workflow.Instance.Read` telah diberikan.
+- ✅ Berikan kebenaran yang disenaraikan bagi setiap API yang digunakan dalam aliran ini.
 - ✅ Access token telah diperoleh, dan strategi cache telah Dikonfigurasi.
 - ✅ Panggilan API untuk mendapatkan borang organisasi yang boleh diurus berjaya.
 - ✅ Panggilan API untuk mendapatkan borang yang boleh dilihat pengguna berjaya.

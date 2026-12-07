@@ -39,28 +39,7 @@ You can start an approval instance in 2 ways, depending on whether you specify a
 
 ### Instructions
 
-Scenario 1: Do not specify approvers, and reuse the approval process configured in the approval admin console.
-
-### Note
-
-- Leave the approvers parameter empty. The approval process configured in the approval admin console is reused by default.
-- The ccList and ccPosition parameters set through the API do not take effect. The CC recipients configured in the approval admin console are reused.
-
-- Whether the approval process contains initiator-selected nodes leads to 2 cases.
-
-  - With initiator-selected nodes: call the [Get Node Information in an Approval Form Process](/open/development/approval-process-prediction) API. The isTargetSelect value of every returned node is true.
-
-### Note
-
-  When calling this API to start the approval instance, leave both approvers and targetSelectActioners empty.
-
-  - Without initiator-selected nodes: call the [Get Node Information in an Approval Form Process](/open/development/approval-process-prediction) API. Some returned nodes have an isTargetSelect value of false.
-
-### Note
-
-  When calling this API to start the approval instance, leave approvers empty and pass targetSelectActioners to specify the information for the initiator-selected nodes.
-
-Scenario 2: Specify approvers, and do not reuse the approval process configured in the OA admin console. Use the approvers parameter to specify new approvers.
+To override the workflow, send `approvers` and omit `targetSelectActioners` and `deptId`. To reuse it, send `deptId` and omit `approvers`. [Forecast the workflow](/open/development/approval-process-prediction) with the same initiator, department and form values. If no node has `isTargetSelect: true`, omit `targetSelectActioners`. For each selection, copy `workflowActor.actorKey` to `actionerKey` and supply the selected users’ IDs in `actionerUserIds`.
 
 ## Request
 
@@ -92,13 +71,13 @@ Scenario 2: Specify approvers, and do not reuse the approval process configured 
 | userIds | Array of String | No | The userIds of the approvers. Example: ["user001","user002"]. |
 | ccList | Array of String | No | The userIds of the CC recipients.    Maximum list length: 50. |
 | ccPosition | String | No | When to send the CC. Valid values:   - **START**: CC at start time - **FINISH**: CC at finish time - **START_FINISH**: CC at both start and finish time |
-| targetSelectActioners | Array | No | When an approval process template is used, the list of selected actioners required by node rules in the process prediction result. Maximum list length: 20.    Required when the default process configured in the OA admin console is used and it contains approver-selected nodes. |
+| targetSelectActioners | Array | No | Selected users for workflow nodes (up to 20). Supply a selection for each required self-select node. |
 | actionerKey | String | No | The rule key of the selected node. Obtain the actorKey value by calling the [Get Node Information in an Approval Form Process](/open/development/approval-process-prediction) API. |
 | actionerUserIds | Array of String | No | The userIds of the actioners. Obtain them by calling the [Get the List of User IDs in a Department](/open/development/query-the-list-of-department-userids) API. |
 | formComponentValues | Array | Yes | The list of form controls. For details, see [FormComponentValues Parameter Description](/open/development/oa-formcomponent-message). Maximum list length: 150. |
 | id | String | No | The control ID. |
 | bizAlias | String | No | The control alias. |
-| name | String | Yes | The control name. It must match the `label` field value of the Component in the [Create or Update an Approval Form Template](/open/development/create-an-approval-form-template) API. |
+| name | String | Yes | Read `schemaContent.items[].props` from the published template. For each submitted field, map `props.id` to `formComponentValues[].id` and `props.label` to `name`, then set `value` in the format required by the component. `schemaContent` describes the form; build the instance payload from its fields. |
 | value | String | Yes | The control value. Maximum length: 65,535 characters. |
 | extValue | String | No | The extended control value. Maximum length: 65,535 characters. |
 | componentType | String | No | The control type. Valid values:   - **TextField**: single-line input - **TextareaField**: multi-line input - **NumberField**: number input - **DDSelectField**: single select    The option value must exist in the option list. - **DDMultiSelectField**: multiselect    All option values must exist in the option list. - **DDDateField**: date control - **DDDateRangeField**: time range control - **TextNote**: text description control (configured on the approval template and cannot be modified when starting an approval instance) - **PhoneField**: phone control - **DDPhotoField**: image control - **MoneyField**: amount control - **TableField**: detail control - **DDAttachment**: attachment - **InnerContactField**: contact control    The userID in the contact control must belong to an active user of the current organization. - **RelateField**: related approval form    The approval instance IDs passed in must exist in the current organization. - **AddressField**: province/city/district control - **StarRatingField**: rating control - **DepartmentField**: department control    Pass department IDs that exist in the current organization. |
@@ -118,24 +97,70 @@ Scenario 2: Specify approvers, and do not reuse the approval process configured 
 
 ### Request Example
 
-HTTP
+#### Specify approvers directly
 
 ```http
 POST /v1.0/workflow/processInstances HTTP/1.1
-Host:api.dingtalk.io
-Content-Type:application/json
+Host: api.dingtalk.io
+x-acs-dingtalk-access-token: ACCESS_TOKEN
+Content-Type: application/json
 
 {
-    /*
-      This API does not yet support all controls in the Approval app. Only the controls in the examples below are supported.
-      For basic controls, pass only the name and value attributes, both as strings.
-      If the data is in JSON format, escape it to a string first.
-    */ 
-    "processCode": "PROC-17428B8C-6C60-xxxx-924C-64F1037AE067",
-    "originatorUserId": "26652461xxxx5992",
-    "deptId": 1,
-    "microappAgentId": 1234,
-    "formComponentValues":[
+  "processCode": "PUBLISHED_PROCESS_CODE",
+  "originatorUserId": "INITIATOR_USER_ID",
+  "formComponentValues": [
+    {
+      "name": "Reason",
+      "value": "Travel"
+    }
+  ],
+  "approvers": [
+    {
+      "actionType": "NONE",
+      "userIds": [
+        "APPROVER_USER_ID"
+      ]
+    }
+  ]
+}
+```
+
+#### Reuse the published workflow
+
+Example with one required selection. Replace the field name and node key with values from your published template and its forecast.
+
+```http
+POST /v1.0/workflow/processInstances HTTP/1.1
+Host: api.dingtalk.io
+x-acs-dingtalk-access-token: ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "processCode": "PUBLISHED_PROCESS_CODE",
+  "originatorUserId": "INITIATOR_USER_ID",
+  "deptId": 1,
+  "formComponentValues": [
+    {
+      "name": "Reason",
+      "value": "Travel"
+    }
+  ],
+  "targetSelectActioners": [
+    {
+      "actionerKey": "example-node",
+      "actionerUserIds": [
+        "SELECTED_USER_ID"
+      ]
+    }
+  ]
+}
+```
+
+#### Component value examples
+
+```jsonc
+{
+    "formComponentValues": [
         {
             "name": "[\"Current Time\",\"Current Location\"]",
             "value": "[\"2025-01-03 14:27:20\",120.021195,30.281506,\"Alibaba Group Xixi Campus Zone C, No. 960-1 Wenyi West Road, Yuhang District, Hangzhou, Zhejiang\",100]"
@@ -259,22 +284,7 @@ Content-Type:application/json
               "name": "Department",
               "value": "ID of DingTalk Contacts department 1,ID of DingTalk Contacts department 2"
         }
-    ],
-    "targetSelectActioners":[
-        {
-            "actionerKey": "manual_f953_8c70_xxxx_7ffa",
-            "actionerUserIds": ["26652461xxxx5992", "011220460xxxx8765"]
-        }
-    ],
-    "approvers": [
-        {
-            "actionType": "AND",
-            "userIds": ["26652461xxxx5992", "011220460xxxx8765"]
-        }
-    ],
-    "ccList": ["25054456xxxx0123"],
-    "ccPosition": "START",
-    "RequestId" : "4F73A5B6-81E5-1556-BC35-C2912C84993D"
+    ]
 }
 ```
 
@@ -298,7 +308,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -338,23 +348,11 @@ public class Sample {
                 .setActionerUserIds(java.util.Arrays.asList(
                     "26652461xxxx5992"
                 ));
-        com.aliyun.dingtalkworkflow_1_0.models.StartProcessInstanceRequest.StartProcessInstanceRequestApprovers approvers0 = new com.aliyun.dingtalkworkflow_1_0.models.StartProcessInstanceRequest.StartProcessInstanceRequestApprovers()
-                .setActionType("AND")
-                .setUserIds(java.util.Arrays.asList(
-                    "26652461xxxx5992"
-                ));
         com.aliyun.dingtalkworkflow_1_0.models.StartProcessInstanceRequest startProcessInstanceRequest = new com.aliyun.dingtalkworkflow_1_0.models.StartProcessInstanceRequest()
                 .setOriginatorUserId("manager432")
                 .setProcessCode("PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1")
                 .setDeptId(1L)
                 .setMicroappAgentId(41605932L)
-                .setApprovers(java.util.Arrays.asList(
-                    approvers0
-                ))
-                .setCcList(java.util.Arrays.asList(
-                    "26652461xxxx5992"
-                ))
-                .setCcPosition("START")
                 .setTargetSelectActioners(java.util.Arrays.asList(
                     targetSelectActioners0
                 ))
@@ -408,7 +406,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -453,25 +451,12 @@ class Sample:
                 '26652461xxxx5992'
             ]
         )
-        approvers_0 = dingtalkworkflow__1__0_models.StartProcessInstanceRequestApprovers(
-            action_type='AND',
-            user_ids=[
-                '26652461xxxx5992'
-            ]
-        )
         start_process_instance_request = dingtalkworkflow__1__0_models.StartProcessInstanceRequest(
             biz_detail_page_url='https://www.dingtalk.io',
             originator_user_id='manager432',
             process_code='PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1',
             dept_id=1,
             microapp_agent_id=41605932,
-            approvers=[
-                approvers_0
-            ],
-            cc_list=[
-                '26652461xxxx5992'
-            ],
-            cc_position='START',
             target_select_actioners=[
                 target_select_actioners_0
             ],
@@ -528,25 +513,12 @@ class Sample:
                 '26652461xxxx5992'
             ]
         )
-        approvers_0 = dingtalkworkflow__1__0_models.StartProcessInstanceRequestApprovers(
-            action_type='AND',
-            user_ids=[
-                '26652461xxxx5992'
-            ]
-        )
         start_process_instance_request = dingtalkworkflow__1__0_models.StartProcessInstanceRequest(
             biz_detail_page_url='https://www.dingtalk.io',
             originator_user_id='manager432',
             process_code='PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1',
             dept_id=1,
             microapp_agent_id=41605932,
-            approvers=[
-                approvers_0
-            ],
-            cc_list=[
-                '26652461xxxx5992'
-            ],
-            cc_position='START',
             target_select_actioners=[
                 target_select_actioners_0
             ],
@@ -583,7 +555,6 @@ use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceHeaders;
 use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceRequest\formComponentValues\details\details;
 use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceRequest\formComponentValues;
 use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceRequest\targetSelectActioners;
-use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceRequest\approvers;
 use AlibabaCloud\SDK\Dingtalk\Vworkflow_1_0\Models\StartProcessInstanceRequest;
 use AlibabaCloud\Tea\Utils\Utils\RuntimeOptions;
 
@@ -596,7 +567,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -643,24 +614,11 @@ class Sample {
                 "26652461xxxx5992"
             ]
         ]);
-        $approvers0 = new approvers([
-            "actionType" => "AND",
-            "userIds" => [
-                "26652461xxxx5992"
-            ]
-        ]);
         $startProcessInstanceRequest = new StartProcessInstanceRequest([
             "originatorUserId" => "manager432",
             "processCode" => "PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1",
             "deptId" => 1,
             "microappAgentId" => 41605932,
-            "approvers" => [
-                $approvers0
-            ],
-            "ccList" => [
-                "26652461xxxx5992"
-            ],
-            "ccPosition" => "START",
             "targetSelectActioners" => [
                 $targetSelectActioners0
             ],
@@ -715,7 +673,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -758,18 +716,11 @@ func _main (args []*string) (_err error) {
     ActionerKey: tea.String("manual_1918_5cd3_xxxx_6a98"),
     ActionerUserIds: []*string{tea.String("26652461xxxx5992")},
   }
-  approvers0 := &dingtalkworkflow_1_0.StartProcessInstanceRequestApprovers{
-    ActionType: tea.String("AND"),
-    UserIds: []*string{tea.String("26652461xxxx5992")},
-  }
   startProcessInstanceRequest := &dingtalkworkflow_1_0.StartProcessInstanceRequest{
     OriginatorUserId: tea.String("manager432"),
     ProcessCode: tea.String("PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1"),
     DeptId: tea.Int64(1),
     MicroappAgentId: tea.Int64(41605932),
-    Approvers: []*dingtalkworkflow_1_0.StartProcessInstanceRequestApprovers{approvers0},
-    CcList: []*string{tea.String("26652461xxxx5992")},
-    CcPosition: tea.String("START"),
     TargetSelectActioners: []*dingtalkworkflow_1_0.StartProcessInstanceRequestTargetSelectActioners{targetSelectActioners0},
     FormComponentValues: []*dingtalkworkflow_1_0.StartProcessInstanceRequestFormComponentValues{formComponentValues0},
   }
@@ -830,7 +781,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -873,24 +824,11 @@ class Client {
         '26652461xxxx5992'
       ],
     });
-    let approvers0 = new dingtalkworkflow_1_0.StartProcessInstanceRequestApprovers({
-      actionType: 'AND',
-      userIds: [
-        '26652461xxxx5992'
-      ],
-    });
     let startProcessInstanceRequest = new dingtalkworkflow_1_0.StartProcessInstanceRequest({
       originatorUserId: 'manager432',
       processCode: 'PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1',
       deptId: 1,
       microappAgentId: 41605932,
-      approvers: [
-        approvers0
-      ],
-      ccList: [
-        '26652461xxxx5992'
-      ],
-      ccPosition: 'START',
       targetSelectActioners: [
         targetSelectActioners0
       ],
@@ -948,7 +886,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -999,29 +937,12 @@ namespace AlibabaCloud.SDK.Sample
                     "26652461xxxx5992"
                 },
             };
-            AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest.StartProcessInstanceRequestApprovers approvers0 = new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest.StartProcessInstanceRequestApprovers
-            {
-                ActionType = "AND",
-                UserIds = new List<string>
-                {
-                    "26652461xxxx5992"
-                },
-            };
             AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest startProcessInstanceRequest = new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest
             {
                 OriginatorUserId = "manager432",
                 ProcessCode = "PROC-EF6YJL35P2-SCKICSB7P750S0YISYKV3-xxxx-1",
                 DeptId = 1,
                 MicroappAgentId = 41605932,
-                Approvers = new List<AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest.StartProcessInstanceRequestApprovers>
-                {
-                    approvers0
-                },
-                CcList = new List<string>
-                {
-                    "26652461xxxx5992"
-                },
-                CcPosition = "START",
                 TargetSelectActioners = new List<AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.StartProcessInstanceRequest.StartProcessInstanceRequestTargetSelectActioners>
                 {
                     targetSelectActioners0

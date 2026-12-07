@@ -87,7 +87,7 @@ description: "将业务系统审批对接钉钉OA审批中心，本方案讲解�
 本方案的技术架构包含以下核心组件：
 
 - **身份鉴权层**：负责应用凭证管理和访问令牌获取，确保所有API调用的身份合法性。
-- **审批模板管理层**：负责审批表单模板的创建、更新和查询，将业务系统的审批表单结构同步至钉钉OA审批中心。
+- 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 - **审批实例引擎**：负责审批实例的发起、撤销和状态管理，承载审批流程的生命周期控制。
 - **审批任务处理层**：负责任务节点的查询、同意、拒绝和转交操作，驱动审批流程在各节点间流转。
 - **附件与评论服务**：负责审批钉盘空间的授权、文件上传下载以及审批评论的管理，支持富媒体审批交互。
@@ -98,7 +98,6 @@ description: "将业务系统审批对接钉钉OA审批中心，本方案讲解�
 - **应用准备**：完成[应用创建与配置](/zh/open/dingstart/create-application)。
 - **权限要求**：拥有钉钉企业管理员或子管理员权限，并申请以下接口权限：
 
-  - `Workflow.Form.Write`（工作流模板写权限）
   - `Workflow.Instance.Write`（工作流实例写权限）
   - `Workflow.Instance.Read`（工作流实例读权限）
 - **开发环境**：已安装Java开发环境（JDK1.6及以上）及Maven构建工具。
@@ -114,7 +113,8 @@ description: "将业务系统审批对接钉钉OA审批中心，本方案讲解�
 
 步骤四：调用服务端OA审批相关API。
 
-1. 调用服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，创建官方OA审批模板并获取模板唯一编码processCode。
+1. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
+
 2. 调用服务端API-[发起审批实例](/zh/open/development/create-an-approval-instance)接口，根据模板编码发起审批实例并获取实例标识instanceId。
 3. 调用服务端API-[获取审批钉盘空间信息](/zh/open/development/obtains-the-information-about-approval-nail-disk)接口，获取钉盘空间上传权限和spaceId。
 4. 调用客户端JSAPI-uploadAttachmentToDingTalk接口，将审批附件上传至钉盘空间。
@@ -146,7 +146,6 @@ description: "将业务系统审批对接钉钉OA审批中心，本方案讲解�
 1. 在应用详情页，单击**权限管理**。
 2. 在权限搜索框中输入以下权限标识并申请：
 
-   - `Workflow.Form.Write`（工作流模板写权限）：用于创建和更新审批表单模板
    - `Workflow.Instance.Write`（工作流实例写权限）：用于发起、撤销审批实例
    - `Workflow.Instance.Read`（工作流实例读权限）：用于查询审批实例详情
 
@@ -162,13 +161,13 @@ description: "将业务系统审批对接钉钉OA审批中心，本方案讲解�
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -180,308 +179,8 @@ public void getAccessToken() throws Exception {
 
 ### 步骤四：核心API调用
 
-1. **创建或更新审批表单模板：**管理员可在OA管理后台手动操作创建，或调用新版服务端API-[创建或更新审批表单模板](/zh/open/development/create-an-approval-form-template)接口，获取模板的唯一编码`processCode`。
+1. 在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 
-   **说明** 
-   - 业务系统若没有保存接口返回的模板编码`processCode`，可登录钉钉管理后台查看获取。
-   - 创建模板成功后，可在钉钉OA审批管理后台，**查看/编辑**官方OA审批单模板、查看/搜索模板数据、导出/删除模板数据等。
-
-   打开模板编辑页，选择**基础设置**，在页面底部复制 `processCode`。
-
-   ```json
-   {
-     "name": "使用钉钉OA审批流程和页面对接",
-     "description": "可在业务系统发起流程，调用钉钉官方OA审批相关接口创建钉钉OA审批流程，在钉钉端打开钉钉审批详情页处理流程。",
-     "templateConfig": {
-       "disableStopProcessButton": false,
-       "disableFormEdit": false,
-       "disableHomepage": false,
-       "hidden": false
-     },
-     "formComponents": [
-       {
-         "componentType": "TextField",
-         "props": {
-           "label": "单行输入框", // 控件标题
-           "placeholder": "请输入", // 输入提示
-           "componentId": "TextField_17EZKEGSOCTC0", // 控件id，表单内唯一，无业务语义
-           "required": false, // 是否必填，默认非必填
-           "bizAlias": "staffId" // 控件的业务标识，表单内唯一，与componentId二选一
-         }
-       },
-       {
-         "componentType": "TextareaField",
-         "props": {
-           "label": "多行输入框",
-           "placeholder": "请输入多行文本内容，需要换行时请输入\r\n", // 输入提示
-           "componentId": "TextareaField_17EZKEGSOCTC0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "NumberField",
-         "props": {
-           "label": "数字输入框",
-           "placeholder": "请输入数字",
-           "componentId": "NumberField_108PIFZM21F40",
-           "required": false,
-           "unit": "元", // 数字单位
-           "defaultValue": "10" // 默认值
-         }
-       },
-       {
-         "componentType": "DDSelectField",
-         "props": {
-           "options": [ // 可选选项列表
-             {
-               "value": "选项1", // 选项显示名称
-               "key": "option_0" // 控件内唯一key，非必填，系统会默认生成
-             },
-             {
-               "value": "选项2",
-               "key": "option_1"
-             },
-             {
-               "value": "选项3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // 其他项特殊key
-               "value": "其它"
-             }
-           ],
-           "label": "单选框",
-           "placeholder": "请选择",
-           "componentId": "DDSelectField_14T8M4EKXAV40",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDMultiSelectField",
-         "props": {
-           "options": [
-             {
-               "value": "选项1",
-               "key": "option_0"
-             },
-             {
-               "value": "选项2",
-               "key": "option_1"
-             },
-             {
-               "value": "选项3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // 其他项特殊key
-               "value": "其它"
-             }
-           ],
-           "label": "多选框",
-           "placeholder": "请选择",
-           "componentId": "DDMultiSelectField_1XJ7NG1GSD6O0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDDateField",
-         "props": {
-           "unit": "小时", // 日期格式，枚举值（小时、天）
-           "format": "yyyy-MM-dd HH:mm", // 日期格式，非必填，小时对应yyyy-MM-dd HH:mm，天对应yyyy-MM-dd HH:mm
-           "bizAlias": "",
-           "label": "日期",
-           "placeholder": "请选择",
-           "componentId": "DDDateField_SQL0DF3MS9C0",
-           "required": false,
-           "defaultValue": "2021-12-21 17:46" // 默认值
-         }
-       },
-       {
-         "componentType": "DDDateRangeField",
-         "props": {
-           "unit": "小时",
-           "format": "yyyy-MM-dd HH:mm",
-                   "bizAlias": "",
-                   "label": "[\"开始时间\",\"结束时间\"]",
-                   "placeholder": "请选择",
-                   "componentId": "DDDateRangeField_7MPG14N3OOO0",
-                   "duration": true, // 是否自动计算时长
-                   "required": false
-               }
-           },
-           {
-               "componentType": "TextNote",
-               "props": {
-                   "link": "https://www.dingtalk.io/", // 超链接
-                   "notPrint": "0",
-                   "bizAlias": "",
-                   "componentId": "TextNote_13RP7230RAF40",
-                   "content": "说明文字" // 说明文字
-               }
-           },
-           {
-               "componentType": "PhoneField",
-               "props": {
-                   "mode": "phone", // 枚举值：phone_tel：手机和固话、phone：手机、tel：固话
-                   "label": "电话",
-                   "placeholder": "请输入",
-                   "componentId": "PhoneField_Y0XWOX6ZP6O0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDPhotoField",
-               "props": {
-                   "label": "图片",
-                   "componentId": "DDPhotoField_P50A0HMHB280",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "MoneyField",
-               "props": {
-                   "upper": "0", // 金额需要大写(0不大写，1需要大写)，默认需要大写
-                   "label": "金额（元）",
-                   "placeholder": "请输入金额",
-                   "componentId": "MoneyField_L1PP26ZDV400",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDAttachment",
-               "props": {
-                   "label": "附件",
-                   "componentId": "DDAttachment_18U4QTOWLMPS0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "InnerContactField",
-               "props": {
-                   "label": "联系人",
-                   "placeholder": "请选择",
-                   "componentId": "InnerContactField_162USP4V1BC00",
-                   "choice": "1", //枚举值：1标识支持多选，0标识单选，默认为0
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "componentType": "DepartmentField",
-               "props": {
-                   "multiple": false, // 是否支持多选，true多选，false单选
-                   "label": "部门",
-                   "placeholder": "请选择",
-                   "componentId": "DepartmentField_1GY5JSPOCY000",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "RelateField",
-               "props": {
-                   "label": "关联审批单",
-                   "placeholder": "请选择",
-                   "componentId": "RelateField_5X1DL4KMKUW0",
-                   "required": false,
-                   "bizAlias": "",
-                   "availableTemplates": [ // 可被关联的审批模板列表，为空时表示可关联所有审批模板的实例数据
-                       {
-                           "name": "官方OA审批-POP-0328-日期区间7", // 可关联的审批表单名称
-                           "processCode": "PROC-00000000-0000-4000-8000-000000000003" // 可关联的审批表单formCode
-                       }
-                   ]
-               }
-           },
-           {
-               "componentType": "AddressField",
-               "props": {
-                   "addressModel": "district", // 枚举值,city省市,district省市区,street省市区-街道
-                   "bizAlias": "",
-                   "label": "省市区",
-                   "componentId": "AddressField_1P9H21H8R2LC0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "StarRatingField",
-               "props": {
-                   "limit": 5, // 枚举值：5分制、10分制
-                   "label": "评分",
-                   "placeholder": "请输入",
-                   "componentId": "StarRatingField_10E5NHTA2W0G0",
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "children": [ // 明细中的子控件列表，子控件列表遵循各控件属性标准
-                   {
-                       "componentType": "TextField",
-                       "props": {
-                           "label": "单行输入框",
-                           "placeholder": "请输入",
-                           "componentId": "TextField_1UE1ZY1A28AO0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "MoneyField",
-                       "props": {
-                           "payEnable": false,
-                           "upper": "0",
-                           "bizAlias": "",
-                           "label": "金额（元）",
-                           "placeholder": "请输入金额",
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "NumberField",
-                       "props": {
-                           "unit": "元",
-                           "payEnable": false,
-                           "bizAlias": "",
-                           "label": "数字输入框",
-                           "placeholder": "请输入数字",
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "required": false
-                       }
-                   }
-               ],
-               "componentType": "TableField",
-               "props": {
-                   "tableViewMode": "table", // 明细填写方式，枚举值：list：列表,table：表格
-                   "verticalPrint": true, // 明细打印方式，true：纵向 false：横向
-                   "statField": [ // 设置对数字、金额类控件进行总数统计
-                       {
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "label": "金额（元）"
-                       },
-                       {
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "label": "数字输入框"
-                       }
-                   ],
-                   "bizAlias": "",
-                   "label": "表格",
-                   "componentId": "TableField_1MLEPEAQSXHC0"
-               }
-           }
-       ]
-   }
-   ```
-
-### 请求参数：
-
-   - `name`：审批表单模板名称。
-   - `description`：审批表单模板描述。
-   - `formComponents`：表单控件列表，定义审批表单的结构和字段。
-   - `templateConfig`：模板配置项，控制审批单的显示和行为。
-
-### 返回字段：
-
-   - `processCode`：审批模板唯一编码。
 2. **发起审批实例**：通过OA审批官方应用手动发起审批，或根据模板编码`processCode`，调用新版服务端API-[发起审批实例](/zh/open/development/create-an-approval-instance)接口发起审批实例，获取审批实例`instanceId`。
 
 ### 说明
@@ -492,7 +191,6 @@ public void getAccessToken() throws Exception {
    {
        "processCode": "PROC-C512D64A-60F6-4F83-B708-xxx",
        "originatorUserId": "manager98xx",
-       "deptId": -1,
        "microappAgentId": 348925476,
        "formComponentValues": [
            {
@@ -654,7 +352,7 @@ public void getAccessToken() throws Exception {
 ### 实施完成检查清单
 
 - ✅应用Client ID和Client Secret已获取并妥善保管。
-- ✅ OA审批相关权限（模板读写、实例读写、任务读写）已申请并通过。
+- ✅ 按本流程实际调用的接口开通所需权限。
 - ✅ accessToken获取接口调用成功，凭证有效期内可正常使用。
 - ✅ 审批模板创建成功，processCode已保存至业务系统配置。
 - ✅ 审批实例发起成功，instanceId可用于后续任务操作。
@@ -664,15 +362,15 @@ public void getAccessToken() throws Exception {
 
 ## 常见问题（FAQ）
 
-- **Q1：创建审批模板时，formComponents中的componentId有什么要求？**
+- **Q1：发起实例时如何识别表单字段？**
 
-  componentId在表单内必须唯一，无业务语义，用于标识控件。若需要使用业务标识，可使用bizAlias字段替代。
+  读取已发布模板的 `schemaContent.items[].props`。提交时将 `props.id` 对应到 `formComponentValues[].id`，将 `props.label` 原样填入 `name`，再按组件要求填写 `value`。`schemaContent` 是表单定义，应按字段组装实例请求。
 - **Q2：发起审批实例时，approvers中的actionType有哪些取值？**
 
   actionType支持NONE（单人审批）、OR（或签，任一审批人同意即通过）、AND（会签，所有审批人均需同意）等取值，具体以API文档为准。
 - **Q3：如何获取未保存的processCode？**
 
-  若未保存创建审批模板时返回的processCode，可登录钉钉OA审批管理后台查看获取，或调用获取模板code接口查询。
+  在审批管理后台配置并发布模板，从模板的「基础设置」复制 `processCode`。
 - **Q4：审批附件上传需要先获取钉盘空间信息吗？**
 
   是的。添加审批评论附件前，需先调用获取审批钉盘空间信息接口获取spaceId和上传权限，再通过JSAPI上传文件至钉盘空间，最后调用添加审批评论接口关联附件。

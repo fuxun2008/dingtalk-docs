@@ -101,7 +101,7 @@ Sebuah jaringan ritel mengoperasikan ratusan toko di seluruh negeri. Persetujuan
 Arsitektur teknis solusi ini mencakup komponen inti berikut:
 
 - **Lapisan autentikasi identitas**: Mengelola kredensial aplikasi dan memperoleh access token untuk memverifikasi identitas semua panggilan API.
-- **Lapisan pengelolaan templat persetujuan**: Membuat, memperbarui, dan mengkueri templat formulir persetujuan, serta menyinkronkan struktur formulir persetujuan sistem bisnis ke Pusat Persetujuan OA DingTalk.
+- Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 - **Mesin instans persetujuan**: Mengajukan, membatalkan, dan mengelola status instans persetujuan, serta mengendalikan siklus hidup proses persetujuan.
 - **Lapisan pemrosesan tugas persetujuan**: Mengkueri node tugas dan menjalankan tindakan setujui, tolak, dan alihkan untuk memindahkan proses persetujuan antar-node.
 - **Layanan lampiran dan komentar**: Memberikan otorisasi ruang Drive persetujuan, mengunggah dan mengunduh file, serta mengelola komentar persetujuan untuk mendukung interaksi persetujuan multimedia.
@@ -112,7 +112,6 @@ Arsitektur teknis solusi ini mencakup komponen inti berikut:
 - **Persiapan aplikasi**: Selesaikan [pembuatan dan konfigurasi aplikasi](/id/open/dingstart/create-application).
 - **Persyaratan izin**: Miliki izin Admin Organisasi atau Sub Admin DingTalk, lalu ajukan izin API berikut:
 
-  - `Workflow.Form.Write` (izin tulis templat alur kerja)
   - `Workflow.Instance.Write` (izin tulis instans alur kerja)
   - `Workflow.Instance.Read` (izin baca instans alur kerja)
 - **Lingkungan pengembangan**: Instal lingkungan pengembangan Java (JDK 1.6 atau yang lebih baru) dan alat build Maven.
@@ -128,7 +127,8 @@ Langkah 3: Dapatkan Kredensial akses aplikasi. Lihat [Mendapatkan access token A
 
 Langkah 4: Panggil API Persetujuan OA Sisi server.
 
-1. Panggil Server API [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk membuat templat Persetujuan OA resmi dan mendapatkan kode uniknya, processCode.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
+
 2. Panggil Server API [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) untuk mengajukan instans persetujuan berdasarkan kode templat dan mendapatkan ID instans, instanceId.
 3. Panggil Server API [Mendapatkan informasi ruang Drive persetujuan](/id/open/development/obtains-the-information-about-approval-nail-disk) untuk mendapatkan izin unggah ruang Drive dan spaceId.
 4. Panggil JSAPI Sisi klien uploadAttachmentToDingTalk untuk mengunggah lampiran persetujuan ke ruang Drive.
@@ -160,7 +160,6 @@ Langkah 4: Panggil API Persetujuan OA Sisi server.
 1. Di halaman detail aplikasi, klik **Kelola izin**.
 2. Di kotak pencarian izin, masukkan pengenal izin berikut, lalu ajukan:
 
-   - `Workflow.Form.Write` (izin tulis templat alur kerja): Membuat dan memperbarui templat formulir persetujuan.
    - `Workflow.Instance.Write` (izin tulis instans alur kerja): Mengajukan dan membatalkan instans persetujuan.
    - `Workflow.Instance.Read` (izin baca instans alur kerja): Mengkueri detail instans persetujuan.
 
@@ -176,13 +175,13 @@ Gunakan Client ID dan Client Secret dari Langkah 1 untuk mendapatkan Kredensial 
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -194,11 +193,7 @@ public void getAccessToken() throws Exception {
 
 ### Langkah 4: Panggil API inti
 
-1. **Buat atau perbarui templat formulir persetujuan:** Admin dapat membuat templat secara manual di Admin Console OA, atau memanggil Server API baru [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk mendapatkan kode unik templat, `processCode`.
-
-   **Catatan** 
-   - Jika sistem bisnis tidak menyimpan kode templat `processCode` yang dikembalikan API, masuk ke Admin Console DingTalk untuk menemukannya.
-   - Setelah templat dibuat, gunakan Admin Console Persetujuan OA DingTalk untuk **melihat/mengedit** templat formulir Persetujuan OA resmi, melihat/mencari data templat, serta mengekspor/menghapus data templat.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 
    Saat membuat atau memperbarui templat formulir Persetujuan OA resmi di Admin Console, konfigurasikan dalam empat langkah: **Pengaturan Dasar** > **Desain Formulir** > **Desain Proses** > **Pengaturan Lanjutan**. Lalu klik **Pratinjau** atau **Terbitkan**. Langkah **Pengaturan Dasar** mencakup kolom berikut:
 
@@ -212,300 +207,6 @@ public void getAccessToken() throws Exception {
 
    `processCode` templat ditampilkan di bagian bawah halaman.
 
-   ```json
-   {
-     "name": "Integrasi dengan proses dan halaman Persetujuan OA DingTalk",
-     "description": "Ajukan proses di sistem bisnis, panggil API Persetujuan OA DingTalk resmi untuk membuat proses Persetujuan OA DingTalk, lalu tangani di halaman detail persetujuan DingTalk.",
-     "templateConfig": {
-       "disableStopProcessButton": false,
-       "disableFormEdit": false,
-       "disableHomepage": false,
-       "hidden": false
-     },
-     "formComponents": [
-       {
-         "componentType": "TextField",
-         "props": {
-           "label": "Input satu baris", // Judul komponen
-           "placeholder": "Masukkan", // Petunjuk input
-           "componentId": "TextField_17EZKEGSOCTC0", // ID komponen. Unik dalam formulir, tanpa makna bisnis
-           "required": false, // Apakah kolom wajib diisi. Default: opsional
-           "bizAlias": "staffId" // Pengenal bisnis komponen. Unik dalam formulir. Gunakan ini atau componentId
-         }
-       },
-       {
-         "componentType": "TextareaField",
-         "props": {
-           "label": "Input multi-baris",
-           "placeholder": "Masukkan Teks multi-baris. Masukkan \r\n untuk baris baru", // Petunjuk input
-           "componentId": "TextareaField_17EZKEGSOCTC0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "NumberField",
-         "props": {
-           "label": "Input angka",
-           "placeholder": "Masukkan angka",
-           "componentId": "NumberField_108PIFZM21F40",
-           "required": false,
-           "unit": "USD", // Satuan angka
-           "defaultValue": "10" // Nilai default
-         }
-       },
-       {
-         "componentType": "DDSelectField",
-         "props": {
-           "options": [ // Daftar opsi yang tersedia
-             {
-               "value": "Opsi 1", // Nama tampilan opsi
-               "key": "option_0" // Key unik dalam komponen. Opsional; default dibuat oleh sistem
-             },
-             {
-               "value": "Opsi 2",
-               "key": "option_1"
-             },
-             {
-               "value": "Opsi 3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // Key khusus untuk opsi "Lainnya"
-               "value": "Lainnya"
-             }
-           ],
-           "label": "Pilih tunggal",
-           "placeholder": "Pilih",
-           "componentId": "DDSelectField_14T8M4EKXAV40",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDMultiSelectField",
-         "props": {
-           "options": [
-             {
-               "value": "Opsi 1",
-               "key": "option_0"
-             },
-             {
-               "value": "Opsi 2",
-               "key": "option_1"
-             },
-             {
-               "value": "Opsi 3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // Key khusus untuk opsi "Lainnya"
-               "value": "Lainnya"
-             }
-           ],
-           "label": "Pilih Banyak",
-           "placeholder": "Pilih",
-           "componentId": "DDMultiSelectField_1XJ7NG1GSD6O0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDDateField",
-         "props": {
-           "unit": "小时", // Jam. Satuan tanggal. Nilai enum: 小时 (jam), 天 (hari)
-           "format": "yyyy-MM-dd HH:mm", // Format tanggal. Opsional. 小时 (jam) dipetakan ke yyyy-MM-dd HH:mm; 天 (hari) dipetakan ke yyyy-MM-dd HH:mm
-           "bizAlias": "",
-           "label": "Tanggal",
-           "placeholder": "Pilih",
-           "componentId": "DDDateField_SQL0DF3MS9C0",
-           "required": false,
-           "defaultValue": "2021-12-21 17:46" // Nilai default
-         }
-       },
-       {
-         "componentType": "DDDateRangeField",
-         "props": {
-           "unit": "小时", // Jam
-           "format": "yyyy-MM-dd HH:mm",
-                   "bizAlias": "",
-                   "label": "[\"Waktu mulai\",\"Waktu selesai\"]",
-                   "placeholder": "Pilih",
-                   "componentId": "DDDateRangeField_7MPG14N3OOO0",
-                   "duration": true, // Apakah durasi dihitung secara otomatis
-                   "required": false
-               }
-           },
-           {
-               "componentType": "TextNote",
-               "props": {
-                   "link": "https://www.dingtalk.io/", // Hyperlink
-                   "notPrint": "0",
-                   "bizAlias": "",
-                   "componentId": "TextNote_13RP7230RAF40",
-                   "content": "Teks deskripsi" // Teks deskripsi
-               }
-           },
-           {
-               "componentType": "PhoneField",
-               "props": {
-                   "mode": "phone", // Nilai enum: phone_tel: seluler dan telepon rumah; phone: seluler; tel: telepon rumah
-                   "label": "Telepon",
-                   "placeholder": "Masukkan",
-                   "componentId": "PhoneField_Y0XWOX6ZP6O0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDPhotoField",
-               "props": {
-                   "label": "Gambar",
-                   "componentId": "DDPhotoField_P50A0HMHB280",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "MoneyField",
-               "props": {
-                   "upper": "0", // Apakah jumlah ditampilkan dalam angka kapital Tionghoa (0: tidak, 1: ya). Default: ya
-                   "label": "Jumlah (USD)",
-                   "placeholder": "Masukkan jumlah",
-                   "componentId": "MoneyField_L1PP26ZDV400",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDAttachment",
-               "props": {
-                   "label": "Lampiran",
-                   "componentId": "DDAttachment_18U4QTOWLMPS0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "InnerContactField",
-               "props": {
-                   "label": "Kontak",
-                   "placeholder": "Pilih",
-                   "componentId": "InnerContactField_162USP4V1BC00",
-                   "choice": "1", // Nilai enum: 1 = pilihan ganda, 0 = pilihan tunggal. Default: 0
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "componentType": "DepartmentField",
-               "props": {
-                   "multiple": false, // Apakah mendukung pilihan ganda. true: ganda; false: tunggal
-                   "label": "Departemen",
-                   "placeholder": "Pilih",
-                   "componentId": "DepartmentField_1GY5JSPOCY000",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "RelateField",
-               "props": {
-                   "label": "Formulir persetujuan terkait",
-                   "placeholder": "Pilih",
-                   "componentId": "RelateField_5X1DL4KMKUW0",
-                   "required": false,
-                   "bizAlias": "",
-                   "availableTemplates": [ // Daftar templat persetujuan yang dapat dikaitkan. Jika kosong, data instans dari semua templat persetujuan dapat dikaitkan
-                       {
-                           "name": "Persetujuan OA resmi-POP-0328-Rentang Tanggal 7", // Nama formulir persetujuan yang dapat dikaitkan
-                           "processCode": "PROC-00000000-0000-4000-8000-000000000003" // formCode formulir persetujuan yang dapat dikaitkan
-                       }
-                   ]
-               }
-           },
-           {
-               "componentType": "AddressField",
-               "props": {
-                   "addressModel": "district", // Nilai enum: city (provinsi/kota), district (provinsi/kota/distrik), street (provinsi/kota/distrik/jalan)
-                   "bizAlias": "",
-                   "label": "Provinsi/Kota/Distrik",
-                   "componentId": "AddressField_1P9H21H8R2LC0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "StarRatingField",
-               "props": {
-                   "limit": 5, // Nilai enum: skala 5 poin, skala 10 poin
-                   "label": "Penilaian",
-                   "placeholder": "Masukkan",
-                   "componentId": "StarRatingField_10E5NHTA2W0G0",
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "children": [ // Daftar komponen turunan dalam tabel detail. Setiap komponen turunan mengikuti standar atribut komponennya
-                   {
-                       "componentType": "TextField",
-                       "props": {
-                           "label": "Input satu baris",
-                           "placeholder": "Masukkan",
-                           "componentId": "TextField_1UE1ZY1A28AO0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "MoneyField",
-                       "props": {
-                           "payEnable": false,
-                           "upper": "0",
-                           "bizAlias": "",
-                           "label": "Jumlah (USD)",
-                           "placeholder": "Masukkan jumlah",
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "NumberField",
-                       "props": {
-                           "unit": "USD",
-                           "payEnable": false,
-                           "bizAlias": "",
-                           "label": "Input angka",
-                           "placeholder": "Masukkan angka",
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "required": false
-                       }
-                   }
-               ],
-               "componentType": "TableField",
-               "props": {
-                   "tableViewMode": "table", // Mode pengisian detail. Nilai enum: list: daftar, table: tabel
-                   "verticalPrint": true, // Tata letak cetak detail. true: vertikal; false: horizontal
-                   "statField": [ // Hitung total untuk komponen angka dan jumlah
-                       {
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "label": "Jumlah (USD)"
-                       },
-                       {
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "label": "Input angka"
-                       }
-                   ],
-                   "bizAlias": "",
-                   "label": "Tabel",
-                   "componentId": "TableField_1MLEPEAQSXHC0"
-               }
-           }
-       ]
-   }
-   ```
-
-### Parameter permintaan
-
-   - `name`: Nama templat formulir persetujuan.
-   - `description`: Deskripsi templat formulir persetujuan.
-   - `formComponents`: Daftar komponen formulir yang mendefinisikan struktur dan kolom formulir persetujuan.
-   - `templateConfig`: Konfigurasi templat yang mengatur tampilan dan perilaku formulir persetujuan.
-
-### Kolom respons
-
-   - `processCode`: Kode unik templat persetujuan.
 2. **Buat instans persetujuan**: Ajukan persetujuan secara manual melalui aplikasi Persetujuan OA resmi, atau panggil Server API baru [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) dengan kode templat `processCode` untuk mengajukan instans persetujuan dan mendapatkan `instanceId`.
 
 ### Catatan
@@ -516,7 +217,6 @@ public void getAccessToken() throws Exception {
    {
        "processCode": "PROC-C512D64A-60F6-4F83-B708-xxx",
        "originatorUserId": "manager98xx",
-       "deptId": -1,
        "microappAgentId": 348925476,
        "formComponentValues": [
            {
@@ -678,7 +378,7 @@ public void getAccessToken() throws Exception {
 ### Daftar periksa implementasi
 
 - ✅ Client ID dan Client Secret aplikasi telah diperoleh dan disimpan dengan aman.
-- ✅ Izin Persetujuan OA (baca/tulis templat, baca/tulis instans, baca/tulis tugas) telah diajukan dan disetujui.
+- ✅ Berikan izin yang tercantum untuk setiap API yang digunakan dalam alur ini.
 - ✅ Panggilan API access token berhasil, dan kredensial berfungsi normal selama masa berlakunya.
 - ✅ Templat persetujuan telah dibuat, dan processCode telah disimpan ke konfigurasi sistem bisnis.
 - ✅ Instans persetujuan telah dibuat, dan instanceId tersedia untuk tindakan tugas berikutnya.
@@ -688,15 +388,15 @@ public void getAccessToken() throws Exception {
 
 ## FAQ
 
-- **T1: Apa persyaratan componentId di formComponents saat membuat templat persetujuan?**
+- **T1: Bagaimana cara mengenali bidang formulir saat memulai instans?**
 
-  componentId harus unik dalam formulir. componentId tidak memiliki makna bisnis dan hanya berfungsi sebagai pengenal komponen. Untuk menggunakan pengenal bisnis, gunakan kolom bizAlias.
+  Baca `schemaContent.items[].props` dari templat yang dipublikasikan. Petakan `props.id` ke `formComponentValues[].id` dan `props.label` ke `name`, lalu isi `value` sesuai format komponen. Gunakan bidang definisi `schemaContent` untuk menyusun permintaan instans.
 - **T2: Nilai apa saja yang didukung actionType di approvers saat membuat instans persetujuan?**
 
   actionType mendukung nilai seperti NONE (satu penyetuju), OR (tugas disetujui jika salah satu penyetuju menyetujui), dan AND (semua penyetuju harus menyetujui). Untuk detailnya, lihat dokumentasi API.
 - **T3: Bagaimana cara mendapatkan processCode yang tidak saya simpan?**
 
-  Jika Anda tidak menyimpan processCode yang dikembalikan saat membuat templat persetujuan, masuk ke Admin Console Persetujuan OA DingTalk untuk menemukannya, atau panggil API untuk mendapatkan kode templat.
+  Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 - **T4: Apakah saya perlu mendapatkan informasi ruang Drive sebelum mengunggah lampiran persetujuan?**
 
   Ya. Sebelum menambahkan lampiran komentar persetujuan, panggil API untuk mendapatkan informasi ruang Drive persetujuan guna memperoleh spaceId dan izin unggah. Lalu unggah file ke ruang Drive melalui JSAPI. Terakhir, panggil API untuk menambahkan komentar persetujuan agar lampiran terkait dengan komentar.

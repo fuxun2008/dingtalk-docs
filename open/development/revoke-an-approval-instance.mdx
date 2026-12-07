@@ -3,11 +3,14 @@ title: "Revoke an Approval Instance"
 description: "Call this API to revoke an in-progress approval instance by its approval instance ID. Optionally specify the operator and a termination remark."
 ---
 
+<Warning>
+Wait at least 15 seconds after submission. If an early request returns HTTP `400` with code `820008`, check the error message and `requestid`. Retry only after 15 seconds have elapsed and a fresh instance query confirms it is still in progress and eligible for revocation. Other errors can share this code. Pass `isSystem` explicitly. A nonempty `remark` may be empty when the operation record is read back.
+</Warning>
+
 Call this API to revoke an approval instance that is still in progress.
 
 ## API Call Description
 
-- An approval process cannot be revoked within 15 seconds after it is initiated.
 - When the isSystem parameter is set to false (terminated by a specified operator), pass the initiator to revoke the approval instance.
 - This API revokes only in-progress approval instances. It cannot revoke approval instances whose approval is complete.
 - Before calling this API, go to the [DingTalk Admin Console](https://oa.dingtalk.io/?lang=en_US) > **Workbench > App Management > OA Approval App** and open the **OA Approval Admin Console**. Find **Template > Advanced Settings > Undo/Modify Approval Form** and select **Allow submitter to undo in-progress approval forms**. Otherwise, the call fails with `errcode:820008, success:false, errmsg:Approval system error` because you do not have permission to process the task.
@@ -34,7 +37,7 @@ Call this API to revoke an approval instance that is still in progress.
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | processInstanceId | String | Yes | The approval instance ID.   - Call the [Create an approval instance](/open/development/create-an-approval-instance) API to obtain the `InstanceId` parameter value. - Call the [Get a list of approval instance IDs](/open/development/obtain-an-approval-list-of-instance-ids) API to obtain the `list` parameter value. |
-| isSystem | Boolean | No | Specifies whether the action is performed by the system.   - **true**: The system terminates the instance directly. - **false**: A specified operator terminates the instance (pass the initiator to undo it). |
+| isSystem | Boolean | Pass explicitly | Specifies whether the action is performed by the system.   - **true**: The system terminates the instance directly. - **false**: A specified operator terminates the instance (pass the initiator to undo it). |
 | remark | String | No | The termination remark. Maximum length: 1,024 characters. |
 | operatingUserId | String | No | The userId of the operator.      This parameter is required when isSystem is false (pass the initiator to undo the instance). |
 
@@ -50,7 +53,7 @@ Content-Type:application/json
 
 {
   "processInstanceId" : "a171de6c-8bxxxx",
-  "isSystem" : true,
+  "isSystem" : false,
   "remark" : "Termination remark.",
   "operatingUserId" : "example-user-003"
 }
@@ -76,7 +79,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -87,7 +90,7 @@ public class Sample {
         terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = "<your access token>";
         com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceRequest()
                 .setProcessInstanceId("a171de6c-8bxxxx")
-                .setIsSystem(true)
+                .setIsSystem(false)
                 .setRemark("Termination remark.")
                 .setOperatingUserId("example-user-003");
         try {
@@ -137,7 +140,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -149,7 +152,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='Termination remark.',
             operating_user_id='example-user-003'
         )
@@ -169,7 +172,7 @@ class Sample:
         terminate_process_instance_headers.x_acs_dingtalk_access_token = '<your access token>'
         terminate_process_instance_request = dingtalkworkflow__1__0_models.TerminateProcessInstanceRequest(
             process_instance_id='a171de6c-8bxxxx',
-            is_system=True,
+            is_system=False,
             remark='Termination remark.',
             operating_user_id='example-user-003'
         )
@@ -211,7 +214,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -225,7 +228,7 @@ class Sample {
         $terminateProcessInstanceHeaders->xAcsDingtalkAccessToken = "<your access token>";
         $terminateProcessInstanceRequest = new TerminateProcessInstanceRequest([
             "processInstanceId" => "a171de6c-8bxxxx",
-            "isSystem" => true,
+            "isSystem" => false,
             "remark" => "Termination remark.",
             "operatingUserId" => "example-user-003"
         ]);
@@ -276,7 +279,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -292,7 +295,7 @@ func _main (args []*string) (_err error) {
   terminateProcessInstanceHeaders.XAcsDingtalkAccessToken = tea.String("<your access token>")
   terminateProcessInstanceRequest := &dingtalkworkflow_1_0.TerminateProcessInstanceRequest{
     ProcessInstanceId: tea.String("a171de6c-8bxxxx"),
-    IsSystem: tea.Bool(true),
+    IsSystem: tea.Bool(false),
     Remark: tea.String("Termination remark."),
     OperatingUserId: tea.String("example-user-003"),
   }
@@ -353,7 +356,7 @@ class Client {
   static createClient() {
     let config = new OpenApi.Config({ });
     config.protocol = 'https';
-    config.regionId = 'central';
+    config.endpoint = 'api.dingtalk.io';
     return new dingtalkworkflow_1_0.default(config);
   }
 
@@ -363,7 +366,7 @@ class Client {
     terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = '<your access token>';
     let terminateProcessInstanceRequest = new dingtalkworkflow_1_0.TerminateProcessInstanceRequest({
       processInstanceId: 'a171de6c-8bxxxx',
-      isSystem: true,
+      isSystem: false,
       remark: 'Termination remark.',
       operatingUserId: 'example-user-003',
     });
@@ -417,7 +420,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -429,7 +432,7 @@ namespace AlibabaCloud.SDK.Sample
             AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest terminateProcessInstanceRequest = new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Models.TerminateProcessInstanceRequest
             {
                 ProcessInstanceId = "a171de6c-8bxxxx",
-                IsSystem = true,
+                IsSystem = false,
                 Remark = "Termination remark.",
                 OperatingUserId = "example-user-003",
             };
@@ -491,7 +494,8 @@ If the call returns an error, find a solution in the [Global error codes](/open/
 | 400 | invalidParameter | Parameter error in undoing the approval instance | Parameter error in undoing the approval instance |
 | 400 | userNotExist | The user does not exist | Check whether the operatingUserId parameter is correct. |
 | 400 | aflowProcessInstNotExist | The approval instance does not exist | Check whether the processInstanceId parameter is correct. |
-| 400 | aflowProcessInstStatusException | %s | The approval form status is abnormal. Possible causes: the approval form cannot be recalled within 15 seconds after submission, or the approval form has already ended. |
+| 400 | 820008 | The current instance state prevents revocation. | Submission is less than 15 seconds old, or another approval-system error occurred. Check the message and request ID before retrying. |
+| 400 | aflowProcessInstStatusException | The current instance state prevents revocation. | The approval form status is abnormal. Possible causes: the approval form cannot be recalled within 15 seconds after submission, or the approval form has already ended. |
 | 400 | invalidInstanceId | The approval instance ID cannot be empty | Check whether the processInstanceId parameter is correct. |
 | 400 | invalidInstanceTerminateIsSystem | When undoing an approval instance, the parameter that specifies whether the action is performed by the system cannot be empty | When undoing an approval instance, the parameter that specifies whether the action is performed by the system cannot be empty. |
 | 400 | invalidInstanceTerminateOperatingUserId | When undoing an approval instance with isSystem set to false, the operator's userId cannot be empty | When undoing an approval instance with isSystem set to false, the operator's userId cannot be empty. |

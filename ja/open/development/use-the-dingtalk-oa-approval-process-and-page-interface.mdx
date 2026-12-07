@@ -101,7 +101,7 @@ description: "DingTalk の公式 OA 承認とシステムを連携し、承認�
 本ソリューションの技術アーキテクチャは、次の主要コンポーネントで構成されます。
 
 - **認証レイヤー**：アプリの認証情報を管理してアクセストークンを取得し、すべての API 呼び出しの ID を検証します。
-- **承認テンプレート管理レイヤー**：承認フォームテンプレートの作成・更新・照会を行い、業務システムの承認フォーム構造を DingTalk OA承認の承認センターに同期します。
+- 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
 - **承認インスタンスエンジン**：承認インスタンスの申請・取り消し・ステータス管理を行い、承認フローのライフサイクルを制御します。
 - **承認タスク処理レイヤー**：タスクノードを照会し、承認・却下・転送の操作を実行して承認フローをノード間で進めます。
 - **添付ファイル・コメントサービス**：承認用ドライブスペースへの権限付与、ファイルのアップロードとダウンロード、承認コメントの管理を行い、リッチメディアによる承認操作をサポートします。
@@ -112,7 +112,6 @@ description: "DingTalk の公式 OA 承認とシステムを連携し、承認�
 - **アプリの準備**：[アプリの作成と設定](/ja/open/dingstart/create-application)を完了していること。
 - **権限要件**：DingTalk の組織管理者またはサブ管理者の権限を持ち、次の API 権限を申請していること。
 
-  - `Workflow.Form.Write`（作業フローテンプレートの書き込み権限）
   - `Workflow.Instance.Write`（ワークフローインスタンスの書き込み権限）
   - `Workflow.Instance.Read`（ワークフローインスタンスの読み取り権限）
 - **開発環境**：Java 開発環境（JDK 1.6 以降）と Maven ビルドツールをインストールしていること。
@@ -128,7 +127,8 @@ description: "DingTalk の公式 OA 承認とシステムを連携し、承認�
 
 ステップ 4：サーバーサイドの OA承認 API を呼び出します。
 
-1. サーバー API [承認フォームテンプレートを作成または更新する](/ja/open/development/create-an-approval-form-template)を呼び出して公式 OA 承認のテンプレートを作成し、一意のコード processCode を取得します。
+1. 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
+
 2. サーバー API [承認インスタンスを作成する](/ja/open/development/create-an-approval-instance)を呼び出し、テンプレートコードに基づいて承認インスタンスを申請し、インスタンス ID の instanceId を取得します。
 3. サーバー API [承認用ドライブスペースの情報を取得する](/ja/open/development/obtains-the-information-about-approval-nail-disk)を呼び出し、ドライブスペースへのアップロード権限と spaceId を取得します。
 4. クライアントサイドの JSAPI uploadAttachmentToDingTalk を呼び出し、承認添付ファイルをドライブスペースにアップロードします。
@@ -160,7 +160,6 @@ description: "DingTalk の公式 OA 承認とシステムを連携し、承認�
 1. アプリの詳細ページで、**権限管理**をクリックします。
 2. 権限の検索ボックスに次の権限識別子を入力し、申請します。
 
-   - `Workflow.Form.Write`（作業フローテンプレートの書き込み権限）：承認フォームテンプレートを作成・更新します。
    - `Workflow.Instance.Write`（ワークフローインスタンスの書き込み権限）：承認インスタンスを申請・取り消します。
    - `Workflow.Instance.Read`（ワークフローインスタンスの読み取り権限）：承認インスタンスの詳細を照会します。
 
@@ -176,13 +175,13 @@ description: "DingTalk の公式 OA 承認とシステムを連携し、承認�
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -194,11 +193,7 @@ public void getAccessToken() throws Exception {
 
 ### ステップ 4：主要な API を呼び出す
 
-1. **承認フォームテンプレートを作成または更新する：** 管理者は OA 管理コンソールでテンプレートを手動で作成できます。または、新しいサーバー API [承認フォームテンプレートを作成または更新する](/ja/open/development/create-an-approval-form-template)を呼び出して、テンプレートの一意のコード `processCode` を取得します。
-
-   **注意** 
-   - API から返されたテンプレートコード `processCode` を業務システムで保存していない場合は、DingTalk の管理コンソールにログインして確認してください。
-   - テンプレートの作成後は、DingTalk OA承認の管理コンソールで公式 OA 承認のフォームテンプレートを**表示・編集**したり、テンプレートデータの表示・検索、エクスポート・削除を行ったりできます。
+1. 承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
 
    管理コンソールで公式 OA 承認のフォームテンプレートを作成または更新する場合は、**基本設定** > **フォーム設計** > **フロー設計** > **高度な設定**の 4 つのステップで設定し、**プレビュー**または**公開**をクリックします。**基本設定**のステップには、次のフィールドがあります。
 
@@ -212,300 +207,6 @@ public void getAccessToken() throws Exception {
 
    テンプレートの `processCode` はページ下部に表示されます。
 
-   ```json
-   {
-     "name": "DingTalk OA承認のフローおよびページとの連携",
-     "description": "業務システムでフローを申請し、DingTalk 公式 OA 承認の API を呼び出して DingTalk OA の承認フローを作成し、DingTalk の承認詳細ページで処理します。",
-     "templateConfig": {
-       "disableStopProcessButton": false,
-       "disableFormEdit": false,
-       "disableHomepage": false,
-       "hidden": false
-     },
-     "formComponents": [
-       {
-         "componentType": "TextField",
-         "props": {
-           "label": "1行入力", // コンポーネントのタイトル
-           "placeholder": "入力してください", // 入力のヒント
-           "componentId": "TextField_17EZKEGSOCTC0", // コンポーネント ID。フォーム内で一意で、業務上の意味は持ちません
-           "required": false, // 必須かどうか。デフォルトは任意
-           "bizAlias": "staffId" // コンポーネントの業務識別子。フォーム内で一意。componentId とどちらか一方を使用します
-         }
-       },
-       {
-         "componentType": "TextareaField",
-         "props": {
-           "label": "複数行入力",
-           "placeholder": "複数行テキストを入力してください。改行するには \r\n を入力します", // 入力のヒント
-           "componentId": "TextareaField_17EZKEGSOCTC0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "NumberField",
-         "props": {
-           "label": "数値入力",
-           "placeholder": "数値を入力してください",
-           "componentId": "NumberField_108PIFZM21F40",
-           "required": false,
-           "unit": "円", // 数値の単位
-           "defaultValue": "10" // デフォルト値
-         }
-       },
-       {
-         "componentType": "DDSelectField",
-         "props": {
-           "options": [ // 選択肢のリスト
-             {
-               "value": "選択肢1", // 選択肢の表示名
-               "key": "option_0" // コンポーネント内で一意のキー。任意。デフォルトではシステムが生成します
-             },
-             {
-               "value": "選択肢2",
-               "key": "option_1"
-             },
-             {
-               "value": "選択肢3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // 「その他」選択肢用の特別なキー
-               "value": "その他"
-             }
-           ],
-           "label": "単一選択",
-           "placeholder": "選択してください",
-           "componentId": "DDSelectField_14T8M4EKXAV40",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDMultiSelectField",
-         "props": {
-           "options": [
-             {
-               "value": "選択肢1",
-               "key": "option_0"
-             },
-             {
-               "value": "選択肢2",
-               "key": "option_1"
-             },
-             {
-               "value": "選択肢3",
-               "key": "option_2"
-             },
-             {
-               "key": "other", // 「その他」選択肢用の特別なキー
-               "value": "その他"
-             }
-           ],
-           "label": "複数選択",
-           "placeholder": "選択してください",
-           "componentId": "DDMultiSelectField_1XJ7NG1GSD6O0",
-           "required": false
-         }
-       },
-       {
-         "componentType": "DDDateField",
-         "props": {
-           "unit": "小时", // 日付の単位。列挙値：小时（時間）、天（日）
-           "format": "yyyy-MM-dd HH:mm", // 日付の形式。任意。小时（時間）は yyyy-MM-dd HH:mm、天（日）は yyyy-MM-dd HH:mm に対応します
-           "bizAlias": "",
-           "label": "日付",
-           "placeholder": "選択してください",
-           "componentId": "DDDateField_SQL0DF3MS9C0",
-           "required": false,
-           "defaultValue": "2021-12-21 17:46" // デフォルト値
-         }
-       },
-       {
-         "componentType": "DDDateRangeField",
-         "props": {
-           "unit": "小时", // 時間
-           "format": "yyyy-MM-dd HH:mm",
-                   "bizAlias": "",
-                   "label": "[\"開始時刻\",\"終了時刻\"]",
-                   "placeholder": "選択してください",
-                   "componentId": "DDDateRangeField_7MPG14N3OOO0",
-                   "duration": true, // 期間を自動計算するかどうか
-                   "required": false
-               }
-           },
-           {
-               "componentType": "TextNote",
-               "props": {
-                   "link": "https://www.dingtalk.io/", // ハイパーリンク
-                   "notPrint": "0",
-                   "bizAlias": "",
-                   "componentId": "TextNote_13RP7230RAF40",
-                   "content": "説明テキスト" // 説明テキスト
-               }
-           },
-           {
-               "componentType": "PhoneField",
-               "props": {
-                   "mode": "phone", // 列挙値：phone_tel：携帯電話と固定電話、phone：携帯電話、tel：固定電話
-                   "label": "電話番号",
-                   "placeholder": "入力してください",
-                   "componentId": "PhoneField_Y0XWOX6ZP6O0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDPhotoField",
-               "props": {
-                   "label": "画像",
-                   "componentId": "DDPhotoField_P50A0HMHB280",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "MoneyField",
-               "props": {
-                   "upper": "0", // 金額を中国語の大写数字で表示するかどうか（0：表示しない、1：表示する）。デフォルトは表示する
-                   "label": "金額（円）",
-                   "placeholder": "金額を入力してください",
-                   "componentId": "MoneyField_L1PP26ZDV400",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "DDAttachment",
-               "props": {
-                   "label": "添付",
-                   "componentId": "DDAttachment_18U4QTOWLMPS0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "InnerContactField",
-               "props": {
-                   "label": "連絡先",
-                   "placeholder": "選択してください",
-                   "componentId": "InnerContactField_162USP4V1BC00",
-                   "choice": "1", // 列挙値：1 = 複数選択、0 = 単一選択。デフォルトは 0
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "componentType": "DepartmentField",
-               "props": {
-                   "multiple": false, // 複数選択に対応するかどうか。true：複数選択、false：単一選択
-                   "label": "部門",
-                   "placeholder": "選択してください",
-                   "componentId": "DepartmentField_1GY5JSPOCY000",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "RelateField",
-               "props": {
-                   "label": "関連承認フォーム",
-                   "placeholder": "選択してください",
-                   "componentId": "RelateField_5X1DL4KMKUW0",
-                   "required": false,
-                   "bizAlias": "",
-                   "availableTemplates": [ // 関連付け可能な承認テンプレートのリスト。空の場合は、すべての承認テンプレートのインスタンスデータを関連付けできます
-                       {
-                           "name": "公式 OA 承認-POP-0328-期間7", // 関連付け可能な承認フォームの名前
-                           "processCode": "PROC-00000000-0000-4000-8000-000000000003" // 関連付け可能な承認フォームの formCode
-                       }
-                   ]
-               }
-           },
-           {
-               "componentType": "AddressField",
-               "props": {
-                   "addressModel": "district", // 列挙値：city（省/市）、district（省/市/区）、street（省/市/区/街道）
-                   "bizAlias": "",
-                   "label": "省/市/区",
-                   "componentId": "AddressField_1P9H21H8R2LC0",
-                   "required": false
-               }
-           },
-           {
-               "componentType": "StarRatingField",
-               "props": {
-                   "limit": 5, // 列挙値：5 段階評価、10 段階評価
-                   "label": "評価",
-                   "placeholder": "入力してください",
-                   "componentId": "StarRatingField_10E5NHTA2W0G0",
-                   "required": false,
-                   "bizAlias": ""
-               }
-           },
-           {
-               "children": [ // 明細表の子コンポーネントのリスト。各子コンポーネントは、それぞれのコンポーネントの属性仕様に従います
-                   {
-                       "componentType": "TextField",
-                       "props": {
-                           "label": "1行入力",
-                           "placeholder": "入力してください",
-                           "componentId": "TextField_1UE1ZY1A28AO0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "MoneyField",
-                       "props": {
-                           "payEnable": false,
-                           "upper": "0",
-                           "bizAlias": "",
-                           "label": "金額（円）",
-                           "placeholder": "金額を入力してください",
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "required": false
-                       }
-                   },
-                   {
-                       "componentType": "NumberField",
-                       "props": {
-                           "unit": "円",
-                           "payEnable": false,
-                           "bizAlias": "",
-                           "label": "数値入力",
-                           "placeholder": "数値を入力してください",
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "required": false
-                       }
-                   }
-               ],
-               "componentType": "TableField",
-               "props": {
-                   "tableViewMode": "table", // 明細の入力モード。列挙値：list：リスト、table：表
-                   "verticalPrint": true, // 明細の印刷レイアウト。true：縦向き、false：横向き
-                   "statField": [ // 数値コンポーネントと金額コンポーネントの合計を計算します
-                       {
-                           "componentId": "MoneyField_1S85G4YLMM5C0",
-                           "label": "金額（円）"
-                       },
-                       {
-                           "componentId": "NumberField_1XP6AWG50SE80",
-                           "label": "数値入力"
-                       }
-                   ],
-                   "bizAlias": "",
-                   "label": "表",
-                   "componentId": "TableField_1MLEPEAQSXHC0"
-               }
-           }
-       ]
-   }
-   ```
-
-### リクエストパラメータ
-
-   - `name`：承認フォームテンプレートの名前。
-   - `description`：承認フォームテンプレートの説明。
-   - `formComponents`：承認フォームの構造とフィールドを定義するフォームコンポーネントのリスト。
-   - `templateConfig`：承認フォームの表示と動作を制御するテンプレート設定。
-
-### レスポンスフィールド
-
-   - `processCode`：承認テンプレートの一意のコード。
 2. **承認インスタンスを作成する**：公式 OA 承認アプリから手動で承認を申請するか、テンプレートコード `processCode` を指定して新しいサーバー API [承認インスタンスを作成する](/ja/open/development/create-an-approval-instance)を呼び出し、承認インスタンスを申請して `instanceId` を取得します。
 
 ### 注意
@@ -516,7 +217,6 @@ public void getAccessToken() throws Exception {
    {
        "processCode": "PROC-C512D64A-60F6-4F83-B708-xxx",
        "originatorUserId": "manager98xx",
-       "deptId": -1,
        "microappAgentId": 348925476,
        "formComponentValues": [
            {
@@ -678,7 +378,7 @@ public void getAccessToken() throws Exception {
 ### 実装チェックリスト
 
 - ✅ アプリの Client ID と Client Secret を取得し、安全に保管している。
-- ✅ OA承認の権限（テンプレートの読み取り/書き込み、インスタンスの読み取り/書き込み、タスクの読み取り/書き込み）を申請し、承認されている。
+- ✅ このフローで使用する各 API に必要な権限を付与してください。
 - ✅ アクセストークン取得 API の呼び出しに成功し、認証情報が有効期間内に正常に機能している。
 - ✅ 承認テンプレートを作成し、processCode を業務システムの設定に保存している。
 - ✅ 承認インスタンスを作成し、後続のタスク操作で instanceId を使用できる。
@@ -688,15 +388,15 @@ public void getAccessToken() throws Exception {
 
 ## FAQ
 
-- **Q1：承認テンプレートを作成する際、formComponents の componentId にはどのような要件がありますか？**
+- **Q1：インスタンスの開始時にフォーム項目を識別するにはどうすればよいですか？**
 
-  componentId はフォーム内で一意である必要があります。業務上の意味は持たず、コンポーネントの識別にのみ使用されます。業務識別子を使用する場合は、代わりに bizAlias フィールドを使用してください。
+  公開済みテンプレートの `schemaContent.items[].props` を参照します。送信時は `props.id` を `formComponentValues[].id` に、`props.label` を `name` に設定し、コンポーネントの形式に従って `value` を渡します。`schemaContent` は定義なので、各項目からリクエストを組み立てます。
 - **Q2：承認インスタンスを作成する際、approvers の actionType にはどのような値を指定できますか？**
 
   actionType には、NONE（単一の承認者）、OR（いずれかの承認者が承認するとタスクが承認される）、AND（すべての承認者の承認が必要）などの値を指定できます。詳しくは API ドキュメントを参照してください。
 - **Q3：保存していない processCode はどのように取得できますか？**
 
-  承認テンプレートの作成時に返された processCode を保存していない場合は、DingTalk OA承認の管理コンソールにログインして確認するか、テンプレートコードを取得する API を呼び出してください。
+  承認管理画面でテンプレートを設定して公開し、基本設定から `processCode` をコピーします。
 - **Q4：承認添付ファイルをアップロードする前に、ドライブスペースの情報を取得する必要がありますか？**
 
   はい、必要です。承認コメントに添付ファイルを追加する前に、承認用ドライブスペースの情報を取得する API を呼び出して、spaceId とアップロード権限を取得してください。次に、JSAPI を使用してファイルをドライブスペースにアップロードします。最後に、承認コメントを追加する API を呼び出して添付ファイルを関連付けます。

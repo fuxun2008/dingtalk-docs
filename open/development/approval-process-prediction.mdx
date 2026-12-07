@@ -45,20 +45,37 @@ An approval node has the following configuration options:
 
 ### Check for Self-Selected Nodes
 
-#### With Self-Selected Nodes
+After a successful forecast, inspect each node in `result.workflowActivityRules`. `isTargetSelect` identifies a node where the initiator selects users. `workflowActor.required` indicates whether that selection is mandatory. For the example below, the initiator selected one eligible user. Include the resulting `targetSelectActioners` in the [start request](/open/development/create-an-approval-instance). Omit the array when there are no selections.
 
-Call this API. The returned information contains a node whose `activityType` field value is `target_select`.
+```json
+{
+  "result": {
+    "isForecastSuccess": true,
+    "workflowActivityRules": [
+      {
+        "isTargetSelect": true,
+        "workflowActor": {
+          "actorKey": "example-node",
+          "required": true
+        }
+      }
+    ]
+  }
+}
+```
 
-When you use this API together with the **Create an approval instance** API, note the following:
-
-- Use the `actorKey` field value of the current node as the actionerKey parameter of the Create an approval instance API.
-- Use the `workNo` field value in `actorSelectionRange` as the `actionerUserIds` parameter of the Create an approval instance API.
-
-  In the Approval process designer, configure the self-selected node in the **Process Design** step (**Basic Settings** > **Form Design** > **Process Design** > **Advanced Settings**). The example flow is ordered as: **Initiator** > **Self-selected node** (type **Initiator selects**) > **Approver**.
-
-#### Without Self-Selected Nodes
-
-Call this API. The returned information does not contain a node whose `activityType` field value is `target_approval`.
+```json
+{
+  "targetSelectActioners": [
+    {
+      "actionerKey": "example-node",
+      "actionerUserIds": [
+        "SELECTED_USER_ID"
+      ]
+    }
+  ]
+}
+```
 
 ## Request
 
@@ -81,7 +98,7 @@ Call this API. The returned information does not contain a node whose `activityT
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| processCode | String | Yes | The unique code of the approval process. Obtain it by calling the [Create or update an approval form template](/open/development/create-an-approval-form-template) API, or see [OA Approval overview - Glossary](/open/development/workflow-overview). |
+| processCode | String | Yes | Configure and publish the template in the approval admin console. Copy the published template’s `processCode` from Basic Settings. |
 | deptId | Integer | Yes | The ID of the department of the employee who will submit the approval form. Obtain it by calling the [Get the department list](/open/development/user-management-acquires-the-list-departments) API. |
 | userId | String | Yes | The userId of the employee who will submit the approval form. Obtain it by calling the [Get the list of user IDs in a department](/open/development/query-the-list-of-department-userids) API. |
 | formComponentValues | Array | Yes | The list of form control data. Maximum length: 150. |
@@ -240,7 +257,7 @@ public class Sample {
     public static com.aliyun.dingtalkworkflow_1_0.Client createClient() throws Exception {
         Config config = new Config();
         config.protocol = "https";
-        config.regionId = "central";
+        config.endpoint = "api.dingtalk.io";
         return new com.aliyun.dingtalkworkflow_1_0.Client(config);
     }
 
@@ -328,7 +345,7 @@ class Sample:
         """
         config = open_api_models.Config()
         config.protocol = 'https'
-        config.region_id = 'central'
+        config.endpoint = 'api.dingtalk.io'
         return dingtalkworkflow_1_0Client(config)
 
     @staticmethod
@@ -466,7 +483,7 @@ class Sample {
     public static function createClient(){
         $config = new Config([]);
         $config->protocol = "https";
-        $config->regionId = "central";
+        $config->endpoint = "api.dingtalk.io";
         return new Dingtalk($config);
     }
 
@@ -557,7 +574,7 @@ import (
 func CreateClient () (_result *dingtalkworkflow_1_0.Client, _err error) {
   config := &openapi.Config{}
   config.Protocol = tea.String("https")
-  config.RegionId = tea.String("central")
+  config.Endpoint = tea.String("api.dingtalk.io")
   _result = &dingtalkworkflow_1_0.Client{}
   _result, _err = dingtalkworkflow_1_0.NewClient(config)
   return _result, _err
@@ -658,7 +675,7 @@ export default class Client {
   static createClient(): dingtalkworkflow_1_0 {
     let config = new $OpenApi.Config({ });
     config.protocol = "https";
-    config.regionId = "central";
+    config.endpoint = "api.dingtalk.io";
     return new dingtalkworkflow_1_0(config);
   }
 
@@ -746,7 +763,7 @@ namespace AlibabaCloud.SDK.Sample
         {
             AlibabaCloud.OpenApiClient.Models.Config config = new AlibabaCloud.OpenApiClient.Models.Config();
             config.Protocol = "https";
-            config.RegionId = "central";
+            config.Endpoint = "api.dingtalk.io";
             return new AlibabaCloud.SDK.Dingtalkworkflow_1_0.Client(config);
         }
 
@@ -845,7 +862,7 @@ using namespace std;
 Alibabacloud_Dingtalkworkflow_1_0::Client createClient() {
   shared_ptr<Alibabacloud_OpenApi::Config> config = make_shared<Alibabacloud_OpenApi::Config>();
   config->protocol = make_shared<string>("https");
-  config->regionId = make_shared<string>("central");
+  config->endpoint = make_shared<string>("api.dingtalk.io");
   return Alibabacloud_Dingtalkworkflow_1_0::Client(config);
 }
 
@@ -913,7 +930,7 @@ int main(int argc, char *args[]) {
 | processCode | String | The unique code of the form. |
 | userId | String | The user ID. |
 | processId | Long | The process ID. Not currently used. |
-| isStaticWorkflow | Boolean | Whether the process is static.   - **true**: - **false**: |
+| isStaticWorkflow | Boolean | Static-workflow flag. Use the predicted nodes for routing decisions. This flag alone does not indicate whether conditional branches exist. |
 | workflowActivityRules | Array | The workflow node rules. |
 | activityId | String | The node ID. Not currently used. |
 | prevActivityId | String | The ID of the previous node in the process. |

@@ -64,7 +64,7 @@ Sebuah firma hukum menggunakan sistem manajemen perkara internal untuk menangani
 
   - **Tambahkan bukti secara online:** Pengacara dapat melampirkan file bukti ke formulir persetujuan kapan saja melalui API komentar persetujuan. Penyetuju melihat dokumen lengkap di DingTalk dan mengambil keputusan.
   - **Jejak komunikasi lengkap:** Semua catatan dan lampiran ditautkan secara permanen ke instans persetujuan melalui komentar. Hal ini menghasilkan catatan persetujuan perkara yang lengkap untuk audit berikutnya.
-  - **Pembatalan terstandar:** Jika informasi pendaftaran salah, API pembatalan menghentikan Proses persetujuan secara resmi. Sistem mencatat alasan pembatalan dan menyinkronkan status sehingga tanggung jawab tidak lagi kabur akibat komunikasi lisan.
+  - Jika data perkara salah, batalkan instans yang memenuhi syarat dan periksa statusnya sebelum memperbarui catatan perkara. Simpan alasan di sistem perkara jika diperlukan untuk audit.
 
 ### Skenario 2: Membatalkan dan mengajukan ulang persetujuan perubahan kursus di lembaga pelatihan
 
@@ -90,7 +90,7 @@ Sebuah lembaga pendidikan dan pelatihan menggunakan sistem akademik internal unt
   5. **Sinkronkan hasil kembali ke sistem akademik:** Perbarui jadwal pelajaran dan sinkronkan data.
 - **Keunggulan utama**
 
-  - **Batalkan jadwal yang bentrok dengan segera:** Jika permintaan perubahan salah, API pembatalan langsung menghentikan Proses persetujuan. Sistem mencatat alasan pembatalan dan mencegah persetujuan yang keliru memengaruhi pengaturan pengajaran.
+  - Untuk konflik jadwal, tunggu setidaknya 15 detik setelah pengajuan. Periksa apakah instans masih dapat dibatalkan, lalu batalkan dan perbarui jadwal.
   - **Nilai dampak perubahan secara online:** Staf dapat menggunakan komentar untuk menambahkan daftar siswa yang terdampak dan rencana penyesuaian ruang kelas ke formulir persetujuan. Penyetuju melihat semua informasi perubahan di satu tempat di DingTalk.
   - **Sinkronisasi status real-time:** Hasil pembatalan ditulis kembali ke sistem akademik secara real-time sehingga jadwal pelajaran tetap konsisten dengan status persetujuan. Staf dapat dengan cepat memperbaiki data saat mengajukan persetujuan baru dan mengurangi entri data berulang.
 
@@ -110,7 +110,6 @@ Arsitektur teknis solusi ini mencakup komponen inti berikut:
 - **Persiapan Aplikasi**: Selesaikan [pembuatan dan konfigurasi Aplikasi](/id/open/dingstart/create-application).
 - **Izin**: Miliki izin Admin Organisasi atau Sub Admin DingTalk, dan ajukan izin API berikut:
 
-  - `Workflow.Form.Write` (izin tulis templat alur kerja)
   - `Workflow.Form.Read` (izin baca templat alur kerja)
   - `Workflow.Instance.Write` (izin tulis instans alur kerja)
   - `Workflow.Instance.Read` (izin baca instans alur kerja)
@@ -135,7 +134,8 @@ Langkah 3: Dapatkan Kredensial akses Aplikasi. Lihat [Mendapatkan Access Token A
 
 Langkah 4: Panggil API Persetujuan OA:
 
-1. Panggil Server API baru [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk mendapatkan kode templat unik `processCode`.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
+
 2. Gunakan `processCode` untuk memanggil Server API baru [Mendapatkan skema formulir](/id/open/development/obtain-the-form-schema) dan dapatkan skema templat formulir. Tinjau dan konfirmasi detail skema templat formulir.
 3. Gunakan `processCode` untuk memanggil Server API baru [Membuat instans persetujuan](/id/open/development/create-an-approval-instance) guna mengajukan instans persetujuan dan mendapatkan `instanceId` instans persetujuan.
 4. Gunakan `instanceId` untuk memanggil Server API baru [Mendapatkan detail satu instans persetujuan](/id/open/development/obtains-the-details-of-a-single-approval-instance-pop) guna mendapatkan detail instans persetujuan.
@@ -164,7 +164,6 @@ Langkah 4: Panggil API Persetujuan OA:
 1. Di halaman detail Aplikasi, klik **Kelola izin**.
 2. Masukkan pengidentifikasi izin berikut di kotak pencarian izin, lalu ajukan:
 
-   - `Workflow.Form.Write` (izin tulis templat alur kerja): Membuat dan memperbarui templat formulir persetujuan.
    - `Workflow.Form.Read` (izin baca templat alur kerja): Mendapatkan skema formulir.
    - `Workflow.Instance.Write` (izin tulis instans alur kerja): Mengajukan dan membatalkan instans persetujuan.
    - `Workflow.Instance.Read` (izin baca instans alur kerja): Mengkueri detail instans persetujuan.
@@ -181,13 +180,13 @@ Gunakan Client ID dan Client Secret dari Langkah 1 untuk mendapatkan Kredensial 
 public void getAccessToken() throws Exception {
   Config config = new Config();
   config.protocol = "https";
-  config.regionId = "central";
+  config.endpoint = "api.dingtalk.io";
   com.aliyun.dingtalkoauth2_1_0.Client client = new com.aliyun.dingtalkoauth2_1_0.Client(config);
   GetAccessTokenRequest accessTokenRequest = new GetAccessTokenRequest()
     .setAppKey("din*********hgn")
     .setAppSecret("9G_O************mBkhgGIO");
   GetAccessTokenResponse accessToken = client.getAccessToken(accessTokenRequest);
-  System.out.println(JSON.toJSONString(accessToken.getBody()));
+  String accessTokenValue = accessToken.getBody().getAccessToken();
 }
 ```
 
@@ -199,219 +198,15 @@ public void getAccessToken() throws Exception {
 
 ### Langkah 4: Panggil API inti
 
-1. **Buat atau perbarui templat formulir persetujuan**: Panggil Server API baru [Membuat atau memperbarui templat formulir persetujuan](/id/open/development/create-an-approval-form-template) untuk mendapatkan kode templat unik `processCode`.
+1. Konfigurasikan dan publikasikan templat di konsol admin persetujuan. Salin `processCode` dari pengaturan dasar templat yang sudah dipublikasikan.
 
-### Catatan
-
-   Jika Anda tidak menyimpan `processCode` yang dikembalikan oleh API, lihat [processCode](/id/open/development/workflow-overview).
-
-   ```java
-     public void createProcessTemplate() throws Exception {
-           Config config = new Config();
-           config.protocol = "https";
-           config.regionId = "central";
-           com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
-           FormCreateHeaders formCreateHeaders = new FormCreateHeaders();
-           formCreateHeaders.xAcsDingtalkAccessToken = "accessToken";
-
-           // 1. Kontrol Teks satu baris
-           FormComponentProps formComponentProps1 = new FormComponentProps()
-                   .setComponentId("TextField-sys1001")
-                   .setPlaceholder("Masukkan nilai")
-                   .setLabel("Nama Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(formComponentProps1);
-           // 2. Kontrol Teks multi-baris
-           FormComponentProps formComponentProps2 = new FormComponentProps()
-                   .setComponentId("TextareaField-sys1002")
-                   .setPlaceholder("Masukkan nilai")
-                   .setLabel("Deskripsi Pelanggan")
-                   .setRequired(false);
-           FormComponent formComponent2 = new FormComponent()
-                   .setComponentType("TextareaField")
-                   .setProps(formComponentProps2);
-
-           // 3. Kontrol Pilih Banyak
-           SelectOption option3 = new SelectOption();
-           option3.setKey("option1");
-           option3.setValue("Penting");
-           SelectOption option4 = new SelectOption();
-           option4.setKey("option2");
-           option4.setValue("Normal");
-           FormComponentProps formComponentProps3 = new FormComponentProps()
-                   .setComponentId("DDMultiSelectField-sys1003")
-                   .setLabel("Tag Pelanggan")
-                   .setOptions(java.util.Arrays.asList(option3, option4));
-           FormComponent formComponent3 = new FormComponent()
-                   .setComponentType("DDMultiSelectField")
-                   .setProps(formComponentProps3);
-
-           // 4. Kontrol rentang tanggal
-           FormComponentProps formComponentProps4 = new FormComponentProps()
-                   .setComponentId("DDDateRangeField-sys1004")
-                   .setLabel("[\"Waktu Mulai Minat Pelanggan\",\"Waktu Selesai Minat Pelanggan\"]")
-                   .setUnit("Jam")
-                   .setPlaceholder("Pilih waktu")
-                   .setFormat("yyyy-MM-dd HH:mm");
-           FormComponent formComponent4 = new FormComponent()
-                   .setComponentType("DDDateRangeField")
-                   .setProps(formComponentProps4);
-
-           // 5. Kontrol rincian
-           // Statistik kontrol turunan rincian
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField2 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Input Angka");
-
-           FormComponentProps.FormComponentPropsStatField formComponentPropsStatField1 = new FormComponentProps.FormComponentPropsStatField()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Jumlah (CNY)");
-
-           // Kontrol turunan rincian
-           // 5.1 Kolom Teks satu baris pada rincian
-           FormComponentProps childProp1 = new FormComponentProps()
-                   .setComponentId("TextField-sysC1005")
-                   .setLabel("Nama");
-           FormComponent child1 = new FormComponent()
-                   .setComponentType("TextField")
-                   .setProps(childProp1);
-
-           // 5.2 Kolom jumlah uang pada rincian
-           FormComponentProps childProp2 = new FormComponentProps()
-                   .setComponentId("MoneyField-sysC1005")
-                   .setLabel("Harga Satuan (CNY)");
-           FormComponent child2 = new FormComponent()
-                   .setComponentType("MoneyField")
-                   .setProps(childProp2);
-
-           // 5.3 Kolom angka pada rincian
-           FormComponentProps childProp3 = new FormComponentProps()
-                   .setComponentId("NumberField-sysC1005")
-                   .setLabel("Kuantitas");
-           FormComponent child3 = new FormComponent()
-                   .setComponentType("NumberField")
-                   .setProps(childProp3);
-           // 5.4 Komponen Formula
-           JSONObject jsonObject1 = new JSONObject();
-           jsonObject1.put("id", "NumberField-sysC1005");
-           String s = "*";
-           JSONObject jsonObject2 = new JSONObject();
-           jsonObject2.put("id", "MoneyField-sysC1005");
-           Object objects[] = new Object[]{jsonObject1, s, jsonObject2};
-           FormComponentProps childProp4 = new FormComponentProps()
-                   .setComponentId("CalculateField-sysC1005")
-                   .setLabel("Total")
-                   .setPlaceholder("Dihitung otomatis")
-                   .setRequired(false)
-                   .setFormula(JSON.toJSONString(objects));
-           FormComponent child4 = new FormComponent()
-                   .setComponentType("CalculateField")
-                   .setProps(childProp4);
-
-           FormComponentProps formComponentProps5 = new FormComponentProps()
-                   .setComponentId("TableField-sys1005")
-                   .setTableViewMode("table")
-                   .setLabel("Rincian")
-                   .setVerticalPrint(true)
-                   .setStatField(Arrays.asList(formComponentPropsStatField1, formComponentPropsStatField2));
-           FormComponent formComponent5 = new FormComponent()
-                   .setComponentType("TableField")
-                   .setChildren(Arrays.asList(child1, child2, child3, child4))
-                   .setProps(formComponentProps5);
-
-           // 6. Kontrol Kontak
-           FormComponentProps formComponentProps6 = new FormComponentProps()
-                   .setComponentId("InnerContactField-sys1006")
-                   .setLabel("Kontak")
-                   .setPlaceholder("Pilih kontak")
-                   .setChoice("1");
-           FormComponent formComponent6 = new FormComponent()
-                   .setComponentType("InnerContactField")
-                   .setProps(formComponentProps6);
-
-           // 7. Kontrol Departemen
-           FormComponentProps formComponentProps7 = new FormComponentProps()
-                   .setComponentId("DepartmentField-sys1007")
-                   .setLabel("Departemen Kontak")
-                   .setPlaceholder("Pilih departemen")
-                   .setMultiple(false);
-           FormComponent formComponent7 = new FormComponent()
-                   .setComponentType("DepartmentField")
-                   .setProps(formComponentProps7);
-
-           // 8. Kontrol provinsi/kota/distrik
-           FormComponentProps formComponentProps8 = new FormComponentProps()
-                   .setComponentId("AddressField-sys1008")
-                   .setLabel("Alamat Pelanggan")
-                   .setPlaceholder("Pilih")
-                   .setAddressModel("city");
-           FormComponent formComponent8 = new FormComponent()
-                   .setComponentType("AddressField")
-                   .setProps(formComponentProps8);
-
-           // 9. Kontrol pilihan tunggal
-           SelectOption selectOption1 = new SelectOption();
-           selectOption1.setKey("option1");
-           selectOption1.setValue("Mendesak");
-           SelectOption selectOption2 = new SelectOption();
-           selectOption2.setKey("option2");
-           selectOption2.setValue("Normal");
-           FormComponentProps formComponentProps9 = new FormComponentProps()
-                   .setComponentId("DDSelectField-sys1009")
-                   .setLabel("Status Permintaan Persetujuan")
-                   .setOptions(Arrays.asList(selectOption1, selectOption2));
-           FormComponent formComponent9 = new FormComponent()
-                   .setComponentType("DDSelectField")
-                   .setProps(formComponentProps9);
-
-           FormCreateRequest formCreateRequest = new FormCreateRequest()
-                   .setName("Formulir Pelanggan")
-                   .setDescription("Formulir Pelanggan")
-                   // Dengan processCode, templat diperbarui; tanpa processCode, templat baru dibuat. Contoh ini membuat templat baru.
-                   //.setProcessCode("PROC-ECED8693-****-****-****-A5EE2F7E9F46")
-                   .setFormComponents(java.util.Arrays.asList(
-                           formComponent1, formComponent2, formComponent3, formComponent4,
-                           formComponent5, formComponent6, formComponent7, formComponent8,
-                           formComponent9
-                   ));
-           try {
-               FormCreateResponse formCreateResponse = client.formCreateWithOptions(formCreateRequest, formCreateHeaders, new RuntimeOptions());
-               System.out.println(JSON.toJSONString(formCreateResponse.getBody()));
-           } catch (TeaException err) {
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err berisi atribut code dan message yang membantu menemukan masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           } catch (Exception _err) {
-               TeaException err = new TeaException(_err.getMessage(), _err);
-               if (!com.aliyun.teautil.Common.empty(err.code) && !com.aliyun.teautil.Common.empty(err.message)) {
-                   // err berisi atribut code dan message yang membantu menemukan masalah
-                   System.out.println(err.code);
-                   System.out.println(err.message);
-               }
-           }
-       }
-   ```
-
-### Parameter permintaan
-
-   - `name`: Nama templat formulir persetujuan.
-   - `description`: Deskripsi templat formulir persetujuan.
-   - `formComponents`: Daftar kontrol formulir yang menentukan struktur dan kolom formulir persetujuan.
-
-### Kolom respons
-
-   - `processCode`: Kode unik templat persetujuan.
 2. **Dapatkan skema formulir**: Gunakan `processCode` untuk memanggil Server API baru [Mendapatkan skema formulir](/id/open/development/obtain-the-form-schema) dan dapatkan skema templat formulir. Tinjau dan konfirmasi detail skema templat formulir.
 
    ```java
    public void processSchemasInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.QuerySchemaByProcessCodeHeaders querySchemaByProcessCodeHeaders = new com.aliyun.dingtalkworkflow_1_0.models.QuerySchemaByProcessCodeHeaders();
            querySchemaByProcessCodeHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -450,7 +245,7 @@ public void getAccessToken() throws Exception {
    public void ProcessInstances() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            StartProcessInstanceHeaders startProcessInstanceHeaders = new StartProcessInstanceHeaders();
            startProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -594,7 +389,7 @@ public void getAccessToken() throws Exception {
    public void processInstancesInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders getProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetProcessInstanceHeaders();
            getProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -641,7 +436,7 @@ public void getAccessToken() throws Exception {
    public void attachmentSpaceInfo() throws Exception {
            Config config = new Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders getAttachmentSpaceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.GetAttachmentSpaceHeaders();
            getAttachmentSpaceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -673,7 +468,7 @@ public void getAccessToken() throws Exception {
    public void processInstancesTerminate() throws Exception {
            com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config();
            config.protocol = "https";
-           config.regionId = "central";
+           config.endpoint = "api.dingtalk.io";
            com.aliyun.dingtalkworkflow_1_0.Client client = new com.aliyun.dingtalkworkflow_1_0.Client(config);
            com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceHeaders terminateProcessInstanceHeaders = new com.aliyun.dingtalkworkflow_1_0.models.TerminateProcessInstanceHeaders();
            terminateProcessInstanceHeaders.xAcsDingtalkAccessToken = "accessToken";
@@ -715,7 +510,7 @@ public void getAccessToken() throws Exception {
 ### Daftar periksa implementasi
 
 - ✅ Client ID dan Client Secret Aplikasi telah diperoleh dan disimpan dengan aman.
-- ✅ Izin Persetujuan OA (baca/tulis templat, baca/tulis instans, dan baca instans) telah diajukan dan disetujui.
+- ✅ Berikan izin yang tercantum untuk setiap API yang digunakan dalam alur ini.
 - ✅ Panggilan API access token berhasil, dan kredensial berfungsi selama masa berlakunya.
 - ✅ Templat persetujuan telah dibuat, dan processCode telah disimpan ke konfigurasi sistem bisnis.
 - ✅ Skema formulir telah diperoleh, dan struktur kontrol sesuai dengan definisi templat.
