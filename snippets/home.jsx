@@ -882,9 +882,10 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
       </div>
       <div className="dt-home-grid">
         {cats.map((c, i) => {
+          const Card = c.href ? "a" : "div";
           const isExternal = /^https?:\/\//.test(c.href);
           return (
-            <a
+            <Card
               key={i}
               className="dt-home-card"
               href={c.href}
@@ -905,11 +906,13 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
               <h3>{c.t}</h3>
               <p className="dt-home-card-desc">{c.d}</p>
               <div className="dt-home-card-topics">
-                {c.topics.map((x, j) => (
-                  <span key={j}>{x}</span>
+                {c.topics.map((topic, j) => c.href ? (
+                  <span key={j}>{topic}</span>
+                ) : (
+                  <a key={topic.slug} href={`${lp}${topic.slug}`}>{topic.t}</a>
                 ))}
               </div>
-            </a>
+            </Card>
           );
         })}
       </div>
