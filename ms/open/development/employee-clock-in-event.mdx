@@ -1,0 +1,240 @@
+---
+title: "Pekerja mendaftar masuk atau keluar"
+description: "Ketahui bila DingTalk menghantar peristiwa daftar masuk atau keluar serta cara menerima dan mengesahkan penerimaannya melalui Stream atau HTTP."
+canonical: "https://help.dingtalk.io/ms/open/development/employee-clock-in-event"
+"og:locale": "ms_MY"
+---
+
+## Maklumat peristiwa
+
+| Atribut | Nilai |
+| --- | --- |
+| Nama peristiwa | Pekerja mendaftar masuk atau keluar |
+| Jenis peristiwa | `attendance_check_record` |
+
+## Bila DingTalk menghantar peristiwa ini
+
+Apabila pekerja mendaftar masuk atau keluar, DingTalk menghantar rekod kehadiran kepada aplikasi yang melanggan peristiwa ini. Peristiwa ini juga boleh dicetuskan apabila sistem mengira semula rekod selepas jadual berubah.
+
+<Tip>
+  DingTalk menghantar paling banyak satu peristiwa bagi setiap pekerja dalam seminit, walaupun pekerja itu mendaftar masuk atau keluar beberapa kali. Untuk mendapatkan setiap rekod secara berasingan, panggil API [Dapatkan butiran daftar masuk](/ms/open/development/attendance-clock-in-record-is-open).
+</Tip>
+
+## Jenis aplikasi yang disokong
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi dalaman | Disokong | Disokong | Tidak disokong |
+
+## Langgan peristiwa
+
+<Steps>
+  <Step title="Semak kebenaran aplikasi">
+    Pilih aplikasi anda di [Platform Pembangun](https://open-dev.dingtalk.io/){target="_blank"} dan buka **Konfigurasi pembangunan > Urus kebenaran**. [Mohon kebenaran](/ms/open/development/add-api-permission) yang diperlukan mengikut arahan pada konsol. Untuk mendapatkan butiran daftar masuk melalui API, mohon juga kebenaran untuk membaca data kehadiran.
+  </Step>
+  <Step title="Konfigurasikan penghantaran">
+    Pergi ke **Konfigurasi pembangunan > Langganan peristiwa**. Untuk [penghantaran melalui Stream](/ms/open/dingstart/configure-stream-push), mulakan perkhidmatan penerima, sahkan sambungan dan simpan tetapan. Senarai peristiwa hanya dipaparkan jika sekurang-kurangnya satu sambungan dalam **Stream yang disambungkan** berada dalam talian. Untuk [penghantaran melalui HTTP](/ms/open/dingstart/configure-http-push), sahkan URL callback anda terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan terbitkan versi aplikasi">
+    Dalam **Peristiwa kehadiran**, aktifkan **Pekerja mendaftar masuk atau keluar**. Tetapan suis disimpan secara automatik. Pergi ke **Penerbitan aplikasi > Pengurusan dan penerbitan versi**, semak kebenaran dan skop pengguna, kemudian terbitkan versi tersebut supaya perubahan berkuat kuasa. Daftar masuk menggunakan akaun ujian dalam skop itu dan semak log penerima.
+  </Step>
+</Steps>
+
+## Kandungan peristiwa
+
+Kedua-dua kaedah penghantaran mengembalikan tatasusunan rekod bernama `dataList`. Baca `data.dataList` dalam peristiwa Stream yang telah dihuraikan atau `dataList` dalam permintaan HTTP yang telah dinyahsulit. Nama medan membezakan huruf besar dan huruf kecil.
+
+### Medan dalam setiap rekod daftar masuk
+
+| Medan | Jenis | Contoh | Penerangan |
+| --- | --- | --- | --- |
+| `address` | string | `Pejabat Contoh` | Lokasi daftar masuk. |
+| `checkTime` | long | `1767229200000` | Cap masa Unix bagi daftar masuk, dalam milisaat. |
+| `corpId` | string | `org_demo` | ID organisasi pekerja. |
+| `locationResult` | string | `Normal` | Keputusan semakan lokasi. `Normal` bermaksud pekerja berada di lokasi kerja dan `Outside` bermaksud pekerja melakukan kerja luar. |
+| `groupId` | string | `group_a` | ID kumpulan kehadiran. |
+| `latitude` | double | `1.28` | Latitud lokasi daftar masuk. |
+| `bizId` | string | `record_42` | ID perniagaan yang dikaitkan dengan rekod ini. |
+| `locationMethod` | string | `MAP` | Kaedah daftar masuk. `MAP` menunjukkan daftar masuk berdasarkan lokasi dan `WIFI` menunjukkan daftar masuk melalui Wi-Fi. |
+| `userId` | string | `user_a` | ID pengguna pekerja. |
+| `deviceSN` | string | `SN_demo` | Nombor siri peranti. Hanya dikembalikan untuk rekod daripada peranti jika nombor siri tersedia. |
+| `checkByUser` | boolean | `true` | `true` jika pekerja sendiri mendaftar masuk atau keluar. `false` jika sistem mengira semula rekod, contohnya selepas perubahan jadual syif. |
+| `longitude` | double | `103.85` | Longitud lokasi daftar masuk. |
+
+Contoh berikut menggunakan data yang telah dinyahnamakan. Dalam log, sembunyikan maklumat sensitif seperti ID pengguna, alamat, koordinat dan nombor siri peranti.
+
+### Medan dan contoh mengikut kaedah penghantaran
+
+<Tabs>
+  <Tab title="Stream">
+    Klien Stream mengembalikan objek peristiwa yang telah dihuraikan seperti dalam contoh berikut. Proses setiap rekod dalam `data.dataList`.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi bersepadu. Wajib diisi. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi yang berkaitan dengan peristiwa ini. |
+    | `eventType` | String | `attendance_check_record` | Jenis peristiwa. Nilainya sentiasa `attendance_check_record`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+    | `eventBornTime` | Long | `1767229200100` | Masa peristiwa dijana dalam milisaat. |
+    | `data` | object | — | Data peristiwa. |
+    | `data.dataList` | array | — | Senarai rekod daftar masuk. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_check_record",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "address": "Pejabat Contoh",
+            "checkTime": 1767229200000,
+            "corpId": "org_demo",
+            "locationResult": "Normal",
+            "groupId": "group_a",
+            "latitude": 1.28,
+            "bizId": "record_42",
+            "locationMethod": "MAP",
+            "userId": "user_a",
+            "checkByUser": true,
+            "longitude": 103.85
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="Lihat bingkai WebSocket mentah">
+      Dalam bingkai mentah, `headers` mengandungi metadata peristiwa dan cap masa dinyatakan sebagai rentetan. Huraikan `data` sebagai JSON untuk mengakses `dataList`.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_check_record",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"address\":\"Pejabat Contoh\",\"checkTime\":1767229200000,\"corpId\":\"org_demo\",\"locationResult\":\"Normal\",\"groupId\":\"group_a\",\"latitude\":1.28,\"bizId\":\"record_42\",\"locationMethod\":\"MAP\",\"userId\":\"user_a\",\"checkByUser\":true,\"longitude\":103.85}]}"
+      }
+      ```
+    </Accordion>
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengenal pasti peristiwa pendua. Kembalikan `SUCCESS` selepas memproses peristiwa atau menyimpannya dalam baris gilir yang disimpan secara kekal. Sahkan penerimaan peristiwa pendua tanpa menulis data sekali lagi. Jika pemprosesan gagal buat sementara waktu, kembalikan `LATER` untuk meminta penghantaran semula.
+
+    Jika anda menggunakan SDK Stream, kembalikan status pemprosesan. Jika anda mengendalikan bingkai WebSocket secara langsung, sertakan semula nilai `headers.messageId` bagi penghantaran semasa dalam respons tanpa mengubahnya.
+
+    **Pemprosesan berjaya**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Cuba lagi kemudian**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Apabila menerima permintaan HTTP POST, sahkan tandatangannya dan nyahsulit medan `encrypt` dalam badan permintaan untuk membaca medan berikut.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_check_record` | Jenis peristiwa. Nilainya sentiasa `attendance_check_record`. |
+    | `EventTime` | Long | `1767229200100` | Masa peristiwa berlaku dalam milisaat. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi yang tidak mewakili sebarang data perniagaan. Nilai ini berbeza daripada `bizId` dalam rekod daftar masuk. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+    | `dataList` | array | — | Senarai rekod daftar masuk. |
+
+    **Contoh permintaan yang telah dinyahsulit**
+
+    ```json
+    {
+      "EventType": "attendance_check_record",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "address": "Pejabat Contoh",
+          "checkTime": 1767229200000,
+          "corpId": "org_demo",
+          "locationResult": "Normal",
+          "groupId": "group_a",
+          "latitude": 1.28,
+          "bizId": "record_42",
+          "locationMethod": "MAP",
+          "userId": "user_a",
+          "checkByUser": true,
+          "longitude": 103.85
+        }
+      ]
+    }
+    ```
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengesan pendua dan pastikan setiap peristiwa diproses sekali sahaja. Selepas peristiwa berjaya diproses, sulitkan rentetan huruf kecil `success`, tandatangani respons dan kembalikan JSON berikut. Jana nilai baharu untuk setiap respons. Contoh ini menggunakan nilai pemegang tempat. Lihat [Gambaran keseluruhan Callback HTTP](/ms/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Penyelesaian masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tiada dalam senarai?">
+    Semak organisasi, jenis aplikasi dan ketersediaan peristiwa. Walaupun organisasi anda telah mengaktifkan Kehadiran, semak sama ada aplikasi anda boleh melanggan peristiwa ini. Untuk Stream, pastikan anda telah menyimpan konfigurasi dan sekurang-kurangnya satu sambungan berada dalam talian.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi telah diterbitkan, pekerja termasuk dalam skop pengguna dan perkhidmatan penerima sedang berjalan. Tunggu lebih daripada seminit sebelum mendaftar masuk semula, kemudian cari `attendance_check_record` dalam log penerima.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa yang sama berulang kali?">
+    Semak sama ada pengesahan penerimaan sebelumnya berjaya. Untuk Stream, gunakan `messageId` semasa. Untuk HTTP, kembalikan respons yang telah ditandatangani dan disulitkan. Gunakan `eventId` untuk mengelakkan pemprosesan berulang.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi berkaitan
+
+- [Gambaran keseluruhan langganan peristiwa](/ms/open/development/event-subscription-overview)
+- [Membangunkan Perkhidmatan Push Peristiwa](/ms/open/development/develop-stream-mode-push-server)
+- [Dapatkan butiran daftar masuk](/ms/open/development/attendance-clock-in-record-is-open)

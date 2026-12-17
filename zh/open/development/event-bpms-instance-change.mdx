@@ -1,0 +1,248 @@
+---
+title: "审批实例开始，结束"
+description: "跟踪审批实例从发起到结束、撤销或删除的状态，并按审批模板设置订阅规则。"
+canonical: "https://help.dingtalk.io/zh/open/development/event-bpms-instance-change"
+"og:locale": "zh_CN"
+---
+
+## 事件信息
+
+| 名称 | 值 |
+| --- | --- |
+| 事件名称 | 审批实例开始，结束 |
+| 事件标识 | `bpms_instance_change` |
+
+## 功能描述
+
+审批实例发起、正常结束、由发起人撤销或被删除时，钉钉推送此事件。使用 `processInstanceId` 关联同一审批单的多次变更。
+
+<Tip>
+  正常结束（`finish`）时，按 `result` 区分同意和拒绝。`terminate` 表示发起人撤销了审批单，此时没有 `result` 字段。
+</Tip>
+
+## 支持应用类型
+
+| 应用类型 | Stream 模式推送 | HTTP 推送 | SyncHTTP/RDS 推送 |
+| --- | --- | --- | --- |
+| 企业内部应用 | 支持 | 支持 | 不支持 |
+
+## 订阅事件
+
+<Steps>
+  <Step title="检查应用权限">
+    在[开发者平台](https://open-dev.dingtalk.io/){target="_blank"}中选择目标应用，进入 **开发配置 > 权限管理**。按控制台提示[申请所需权限](/zh/open/development/add-api-permission)。
+  </Step>
+  <Step title="配置推送方式">
+    进入 **开发配置 > 事件订阅**。选择 [Stream 模式推送](/zh/open/dingstart/configure-stream-push)时，先启动接收服务，验证连接通道并保存。在 **已连接 Stream** 中确认至少有一条连接在线，事件列表才会显示。选择 [HTTP 推送](/zh/open/dingstart/configure-http-push)时，先完成回调地址验证。
+  </Step>
+  <Step title="开启订阅并发布版本">
+    在 **审批事件** 下开启 **审批实例开始，结束**。开关变更会自动保存。前往 **应用发布 > 版本管理与发布**，核对权限和应用可用范围，发布应用版本后变更才会生效。使用应用可用范围内的测试账号触发变更，检查接收日志。
+  </Step>
+</Steps>
+
+### 按审批模板筛选
+
+若控制台提供订阅设置，可用第一条规则按业务分类和模板筛选，也可用第二条仅按模板筛选。请将 `bizCategoryId` 和 `processCode` 替换为实际值。`type` 可选 `start`、`finish` 或 `terminate`。
+
+```text
+/v1.0/event/bpms_instance_change/bizCategoryId/{bizCategoryId}/processCode/{processCode}/type/{type}
+/v1.0/event/bpms_instance_change/processCode/{processCode}/type/{type}
+```
+
+以下规则订阅示例模板 `PROC-DEMO` 的审批结束事件（`finish`），与下方的推送示例一致。若还需限制业务分类，请使用本组织实际的分类标识，例如补卡对应 `attendance.supply`。分类列表见[OA 审批概述](/zh/open/development/workflow-overview#bizcategoryid)。
+
+```text
+/v1.0/event/bpms_instance_change/processCode/PROC-DEMO/type/finish
+```
+
+## 事件体描述
+
+在 Stream 客户端解析后的 `data` 对象中读取以下字段。对于 HTTP 推送，从解密后的请求体顶层读取这些字段。字段名区分大小写。
+
+### 业务字段
+
+| 字段 | 类型 | 示例值 | 说明 |
+| --- | --- | --- | --- |
+| `processInstanceId` | string | `inst_42` | 审批实例 ID。 |
+| `finishTime` | long | `1767229200000` | 审批实例结束时间戳，单位为毫秒。 |
+| `createTime` | long | `1767225600000` | 审批实例创建时间戳，单位为毫秒。 |
+| `processCode` | string | `PROC-DEMO` | 审批模板的唯一编码。 |
+| `bizCategoryId` | string | `attendance.supply` | 审批模板所属的业务分类标识。 |
+| `businessId` | string | `req_42` | 流程实例的业务标识。 |
+| `type` | string | `finish` | `start` 表示发起，`finish` 表示审批通过或被拒绝，`terminate` 表示发起人撤销，`delete` 表示删除。 |
+| `title` | string | `补卡申请` | 审批实例标题。 |
+| `businessType` | string | `biz_demo` | 审批实例对应的业务身份。 |
+| `url` | string | `https://example.com/approval/inst_42` | 可在钉钉内打开审批实例的链接。 |
+| `staffId` | string | `user_a` | 发起审批的员工用户 ID。 |
+| `result` | string | `agree` | `agree` 表示同意，`refuse` 表示拒绝。`terminate` 事件不含此字段。HTTP 推送有审批结果时必填。 |
+
+示例使用虚构数据。记录日志前，请对个人信息和业务数据脱敏。
+
+### 推送字段和示例
+
+<Tabs>
+  <Tab title="Stream 模式推送">
+    以下示例为 Stream 客户端解析后的事件对象。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | 统一应用 ID，必填。 |
+    | `eventCorpId` | String | `org_demo` | 事件所属组织的 ID。 |
+    | `eventType` | String | `bpms_instance_change` | 事件类型，固定为 `bpms_instance_change`。 |
+    | `eventId` | String | `evt_42` | 事件唯一 ID，用于去重。 |
+    | `eventBornTime` | Long | `1767229200100` | 事件生成时间，单位为毫秒。 |
+    | `data` | object | — | 事件业务数据。 |
+
+    **事件体示例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "bpms_instance_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "processInstanceId": "inst_42",
+        "finishTime": 1767229200000,
+        "createTime": 1767225600000,
+        "processCode": "PROC-DEMO",
+        "bizCategoryId": "attendance.supply",
+        "businessId": "req_42",
+        "type": "finish",
+        "title": "补卡申请",
+        "businessType": "biz_demo",
+        "url": "https://example.com/approval/inst_42",
+        "staffId": "user_a",
+        "result": "agree"
+      }
+    }
+    ```
+
+    <Accordion title="查看原始 WebSocket 接收帧">
+      原始帧的事件信息位于 `headers`，时间戳为字符串。将 `data` 解析为 JSON 后即可读取业务字段。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "bpms_instance_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"processInstanceId\":\"inst_42\",\"finishTime\":1767229200000,\"createTime\":1767225600000,\"processCode\":\"PROC-DEMO\",\"bizCategoryId\":\"attendance.supply\",\"businessId\":\"req_42\",\"type\":\"finish\",\"title\":\"补卡申请\",\"businessType\":\"biz_demo\",\"url\":\"https://example.com/approval/inst_42\",\"staffId\":\"user_a\",\"result\":\"agree\"}"
+      }
+      ```
+    </Accordion>
+
+    **接收与应答**
+
+    用 `eventId` 去重。处理完成或可靠入队后返回 `SUCCESS`。重复事件也应答成功，避免重复写入。临时处理失败时返回 `LATER`，请求稍后重试。
+
+    使用 Stream SDK 时，返回相应的处理状态即可。自行处理 WebSocket 帧时，应答必须原样返回本次推送的 `headers.messageId`。
+
+    **处理成功**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **稍后重试**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP 推送">
+    收到 HTTP POST 请求后，先验证签名并解密请求体中的 `encrypt`，再读取以下字段。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `bpms_instance_change` | 事件类型，固定为 `bpms_instance_change`。 |
+    | `EventTime` | Long | `1767229200100` | 事件发生时间，单位为毫秒。 |
+    | `CorpId` | String | `org_demo` | 组织 ID。 |
+    | `BizId` | String | `delivery_42` | 用于幂等处理的推送标识，无业务含义。 |
+    | `eventId` | String | `evt_42` | 事件唯一 ID，用于去重。 |
+
+    **解密后的事件体示例**
+
+    ```json
+    {
+      "EventType": "bpms_instance_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "processInstanceId": "inst_42",
+      "finishTime": 1767229200000,
+      "createTime": 1767225600000,
+      "processCode": "PROC-DEMO",
+      "bizCategoryId": "attendance.supply",
+      "businessId": "req_42",
+      "type": "finish",
+      "title": "补卡申请",
+      "businessType": "biz_demo",
+      "url": "https://example.com/approval/inst_42",
+      "staffId": "user_a",
+      "result": "agree"
+    }
+    ```
+
+    **接收与应答**
+
+    按 `eventId` 去重并处理记录。成功后，加密小写字符串 `success`，计算响应签名并返回以下 JSON。字段值均为占位符，每次应答都需动态生成。具体方法见 [HTTP 回调概述](/zh/open/development/callback-overview)。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="找不到该事件，如何排查？">
+    核对组织、应用类型和当前应用的事件开放范围。使用 Stream 时，请确认已保存配置，且至少有一条连接在线。
+  </Accordion>
+  <Accordion title="订阅后未收到通知，如何排查？">
+    确认应用版本已发布、账号在可用范围内，且接收服务运行正常。按上文的触发条件测试，并在接收日志中搜索 `bpms_instance_change`。
+  </Accordion>
+  <Accordion title="为什么收到重复推送？">
+    检查上次应答是否成功。Stream 应答需使用当前消息的 `messageId`，HTTP 应答需返回已签名的加密结果。业务去重请使用 `eventId`。
+  </Accordion>
+</AccordionGroup>
+
+## 相关文档
+
+- [事件订阅概述](/zh/open/development/event-subscription-overview)
+- [开发事件推送服务](/zh/open/development/develop-stream-mode-push-server)
+- [获取单个审批实例详情](/zh/open/development/obtains-the-details-of-a-single-approval-instance-pop)
+- [审批任务开始，结束，转交](/zh/open/development/event-bpms-task-change)

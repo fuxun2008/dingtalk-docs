@@ -1,0 +1,161 @@
+---
+title: "社員のシフト割り当ての変更"
+description: "社員のシフト割り当ての変更・削除を検知し、対象の社員と期間を確認する方法を説明します。"
+canonical: "https://help.dingtalk.io/ja/open/development/attendance-events"
+"og:locale": "ja_JP"
+---
+
+## イベント情報
+
+| 項目 | 値 |
+| --- | --- |
+| イベント名 | 社員のシフト割り当ての変更 |
+| イベントタイプ | `attendance_schedule_change` |
+
+## イベントの送信条件
+
+社員に割り当てたシフトを変更または削除すると、DingTalk がアプリに通知します。1 回の変更が複数の社員に適用される場合があります。
+
+<Tip>
+  通知を受け取ったら、対象の社員と期間のシフト割り当てを最新の状態に更新してください。シフトの定義自体が変更されたときに通知を受け取るには、`attend_shift_change` をサブスクライブします。
+</Tip>
+
+## 対応するアプリの種類
+
+| アプリの種類 | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| 社内アプリ | イベント一覧で確認 | 対応 | 非対応 |
+
+## イベントのサブスクリプション設定
+
+<Steps>
+  <Step title="アプリの権限を確認する">
+    [開発者プラットフォーム](https://open-dev.dingtalk.io/){target="_blank"}で対象のアプリを選択し、**開発設定 > 権限管理** を開きます。コンソールの案内に従って[必要な権限を申請](/ja/open/development/add-api-permission)します。
+  </Step>
+  <Step title="プッシュ方式を設定する">
+    **開発設定 > イベントサブスクリプション** を開きます。[Stream プッシュ](/ja/open/dingstart/configure-stream-push)の場合は、受信サービスを起動し、接続を検証してから設定を保存します。イベント一覧を表示するには、**接続済み Stream** のうち少なくとも 1 つがオンラインになっている必要があります。[HTTP プッシュ](/ja/open/dingstart/configure-http-push)の場合は、まずコールバック URL を検証します。
+  </Step>
+  <Step title="イベントを有効にしてアプリのバージョンを公開する">
+    **勤怠イベント** で **社員のシフト割り当ての変更** をオンにします。変更は自動的に保存されます。**アプリ公開 > バージョン管理とリリース** で権限とアプリの利用範囲を確認し、バージョンを公開して変更を適用します。アプリの利用範囲に含まれるテストアカウントで変更を行い、受信サービスのログを確認してください。
+  </Step>
+</Steps>
+
+## イベントのペイロード
+
+HTTP POST リクエストの本文を復号し、`DataList` の各要素を順に処理してください。先頭の `D` は大文字です。1 件の変更が複数の社員に適用される場合があります。
+
+### 業務データのフィールド
+
+| フィールド | 型 | 例 | 説明 |
+| --- | --- | --- | --- |
+| `workDateEnd` | long | `1767312000000` | 変更対象のシフト割り当て期間の終了時刻（ミリ秒単位の Unix タイムスタンプ）。 |
+| `corpId` | string | `org_demo` | 組織 ID。 |
+| `userIds` | array | `["user_a","user_b"]` | 変更対象の社員のユーザー ID 一覧。 |
+| `type` | string | `modify` | `modify` はシフト割り当ての変更、`delete` は削除を示します。 |
+| `workDateBegin` | long | `1767225600000` | 変更対象のシフト割り当て期間の開始時刻（ミリ秒単位の Unix タイムスタンプ）。 |
+
+以下の例では架空のデータを使用しています。イベントをログに記録する前に、個人情報や業務データをマスクしてください。
+
+### プッシュ方式別のフィールドと例
+
+<Tabs>
+  <Tab title="Stream">
+    対象のアプリで Stream を利用できる場合は、`headers.eventType` が `attendance_schedule_change` と一致することを確認し、`headers.eventId` で重複を判定します。フィールドの対応付けを行う前に、受信サービスが実際に受け取った `data` の内容を確認してください。以下の `DataList` の例は HTTP のみに適用されます。
+
+    **イベントの受信と応答**
+
+    `eventId` でイベントの重複を判定します。処理が完了した時点、またはイベントを永続キューに格納した時点で `SUCCESS` を返します。処理済みのイベントが再送された場合は、データを再度書き込まずに成功応答を返します。一時的なエラーで処理に失敗した場合は、`LATER` を返して再送を要求します。
+
+    Stream SDK を使用する場合は、処理ステータスを返します。WebSocket フレームを直接処理する場合は、今回受信したフレームの `headers.messageId` をそのまま応答に含めます。
+
+    **処理に成功した場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **再送を要求する場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    HTTP POST リクエストを受信したら、署名を検証し、リクエスト本文の `encrypt` フィールドを復号して、以下のフィールドを読み取ります。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_schedule_change` | イベントタイプ。常に `attendance_schedule_change` です。 |
+    | `DataList` | array | — | シフト割り当ての変更一覧。 |
+
+    **復号後のリクエスト例**
+
+    ```json
+    {
+      "EventType": "attendance_schedule_change",
+      "DataList": [
+        {
+          "workDateEnd": 1767312000000,
+          "corpId": "org_demo",
+          "userIds": [
+            "user_a",
+            "user_b"
+          ],
+          "type": "modify",
+          "workDateBegin": 1767225600000
+        }
+      ]
+    }
+    ```
+
+    **イベントの受信と応答**
+
+    この例にはイベント ID が含まれていません。同じ変更を複数回処理しても結果が変わらないように、社員ごと、日付ごとに最新のシフト割り当てを反映してください。処理に成功したら、小文字の文字列 `success` を暗号化し、応答に署名して次の形式の JSON を返します。以下の値はプレースホルダーです。応答ごとに新しい値を生成してください。詳細は [HTTP コールバックの概要](/ja/open/development/callback-overview)を参照してください。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## トラブルシューティング
+
+<AccordionGroup>
+  <Accordion title="イベントが一覧に表示されないのはなぜですか？">
+    組織とアプリの種類を確認し、対象のアプリでこのイベントを利用できるかどうかを確認してください。Stream の場合は、設定が保存されており、少なくとも 1 つの接続がオンラインになっていることを確認します。
+  </Accordion>
+  <Accordion title="サブスクライブしてもイベントを受信できないのはなぜですか？">
+    アプリのバージョンが公開済みで、アカウントがアプリの利用範囲に含まれ、受信サービスが稼働していることを確認してください。上記の送信条件に沿って変更を行い、受信ログで `attendance_schedule_change` を検索します。
+  </Accordion>
+  <Accordion title="同じイベントが複数回届くのはなぜですか？">
+    今回のプッシュに正常に応答できたかどうかを確認してください。Stream では `eventId` で重複を判定します。HTTP では同じレコードを重複して作成しないように、対象のシフト割り当てを再同期してください。
+  </Accordion>
+</AccordionGroup>
+
+## 関連ドキュメント
+
+- [イベントサブスクリプション概要](/ja/open/development/event-subscription-overview)
+- [イベントプッシュサービスの開発](/ja/open/development/develop-stream-mode-push-server)
+- [ユーザーのシフト設定情報の照会](/ja/open/development/query-scheduling-for-a-day)
+- [シフトの変更](/ja/open/development/intelligent-personnel-shift-change)

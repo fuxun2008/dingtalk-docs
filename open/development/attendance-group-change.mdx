@@ -1,0 +1,209 @@
+---
+title: "Attendance Group Changed"
+description: "Keep your attendance group directory up to date when a group is created, updated or deleted."
+canonical: "https://help.dingtalk.io/open/development/attendance-group-change"
+"og:locale": "en_US"
+---
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Attendance Group Changed |
+| Event type | `attend_group_change` |
+
+## When DingTalk Sends This Event
+
+DingTalk sends the group ID, name and action when an administrator creates, edits or deletes an attendance group.
+
+<Tip>
+  Use `id` as the key even if the group is renamed. After an update, fetch the latest rules if you need more than the group name.
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Supported | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **Attendance Events**, turn on **Attendance Group Changed**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Trigger the change with an in-scope test account and check the receiver logs.
+  </Step>
+</Steps>
+
+## Event Payload
+
+For Stream, read these fields from the parsed `data` object. For HTTP, read them at the top level of the decrypted request. Field names are case-sensitive.
+
+### Business Fields
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `corpid` | string | `org_demo` | Organization ID. |
+| `name` | string | `Operations team` | Attendance group name. |
+| `action` | string | `attend_group_update` | `attend_group_create` creates a group, `attend_group_update` updates it and `attend_group_delete` deletes it. |
+| `id` | long | `17` | Attendance group ID. |
+
+The examples use fictitious values. Mask personal data and business details before logging events.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    The following example shows the event after the Stream client parses it.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | Unified app ID. Required. |
+    | `eventCorpId` | String | `org_demo` | ID of the organization where the event occurred. |
+    | `eventType` | String | `attend_group_change` | Event type. Always `attend_group_change`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `eventBornTime` | Long | `1767229200100` | Event creation time in milliseconds. |
+    | `data` | object | — | Event data. |
+
+    **Example event**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attend_group_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "corpid": "org_demo",
+        "name": "Operations team",
+        "action": "attend_group_update",
+        "id": 17
+      }
+    }
+    ```
+
+    <Accordion title="View the raw WebSocket frame">
+      The raw frame stores event metadata in `headers`. Timestamps are strings. Parse `data` as JSON to read the business fields.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attend_group_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"corpid\":\"org_demo\",\"name\":\"Operations team\",\"action\":\"attend_group_update\",\"id\":17}"
+      }
+      ```
+    </Accordion>
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attend_group_change` | Event type. Always `attend_group_change`. |
+    | `EventTime` | Long | `1767229200100` | Event time in milliseconds. |
+    | `CorpId` | String | `org_demo` | Organization ID. |
+    | `BizId` | String | `delivery_42` | Idempotency key for this delivery. It has no business meaning. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "attend_group_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "corpid": "org_demo",
+      "name": "Operations team",
+      "action": "attend_group_update",
+      "id": 17
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    Use `eventId` to detect duplicates and process each event once. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability for this app. For Stream, save the configuration and make sure at least one connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the account is in scope and the receiver is running. Trigger the change described above and search the logs for `attend_group_change`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check whether the previous acknowledgment succeeded. For Stream, use the current `messageId`. For HTTP, return the signed, encrypted response. Use `eventId` to avoid processing duplicates.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [Get Attendance Group Details](/open/development/query-a-single-attendance-group)
+- [Shift Changed](/open/development/intelligent-personnel-shift-change)

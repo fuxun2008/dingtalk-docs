@@ -29,6 +29,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = REPO_ROOT / "scripts" / "output" / "security_scan"
 WHITELIST_PATH = REPO_ROOT / "scripts" / "security_scan_docs_whitelist.yaml"
+MIRROR_LANGS = ("zh", "ja", "id", "ms")
 
 EXCLUDE_DIRS = {
     ".git", "node_modules", ".next", ".mintlify",
@@ -294,19 +295,13 @@ def discover_files(root: str | None, lang: str, include_py: bool) -> list[Path]:
     for p in REPO_ROOT.rglob("*.mdx"):
         if is_excluded(p):
             continue
-        # --root 过滤
-        if root:
-            top = p.relative_to(REPO_ROOT).parts[0]
-            top_after_lang = p.relative_to(REPO_ROOT).parts[1] if top in ("zh", "ja") and len(p.relative_to(REPO_ROOT).parts) > 1 else top
-            if top != root and top_after_lang != root:
-                continue
-        # --lang 过滤
-        if lang != "all":
-            top = p.relative_to(REPO_ROOT).parts[0]
-            if lang == "en" and top in ("zh", "ja"):
-                continue
-            if lang in ("zh", "ja") and top != lang:
-                continue
+        parts = p.relative_to(REPO_ROOT).parts
+        page_lang = parts[0] if parts[0] in MIRROR_LANGS else "en"
+        product = parts[0] if page_lang == "en" else parts[1]
+        if root and root not in (parts[0], product):
+            continue
+        if lang not in ("all", page_lang):
+            continue
         files.append(p)
 
     for p in REPO_ROOT.rglob("*.json"):
@@ -406,7 +401,7 @@ def build_report(findings: list[Finding], scanned: int, args) -> str:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="文档站隐私安全扫描")
     p.add_argument("--root", help="限单产品（aitable / docs / open / mail / im 等）")
-    p.add_argument("--lang", default="all", choices=["all", "en", "zh", "ja"])
+    p.add_argument("--lang", default="all", choices=["all", "en", *MIRROR_LANGS])
     p.add_argument("--severity", default="LOW", choices=["CRITICAL", "HIGH", "MEDIUM", "LOW"],
                    help="只显示 >= 该 severity")
     p.add_argument("--no-py", action="store_true", help="跳过 scripts/*.py")

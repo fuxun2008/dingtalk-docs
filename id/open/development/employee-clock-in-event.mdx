@@ -1,0 +1,240 @@
+---
+title: "Karyawan Absen Masuk atau Pulang"
+description: "Pelajari kapan DingTalk mengirim peristiwa absen masuk atau pulang serta cara menerima dan mengonfirmasi penerimaannya melalui Stream atau HTTP."
+canonical: "https://help.dingtalk.io/id/open/development/employee-clock-in-event"
+"og:locale": "id_ID"
+---
+
+## Informasi peristiwa
+
+| Properti | Nilai |
+| --- | --- |
+| Nama peristiwa | Karyawan Absen Masuk atau Pulang |
+| Tipe peristiwa | `attendance_check_record` |
+
+## Kapan DingTalk mengirim peristiwa ini?
+
+Saat karyawan absen masuk atau pulang, DingTalk mengirim catatan absen ke aplikasi yang berlangganan. Peristiwa ini juga dapat terpicu saat sistem menghitung ulang data absensi setelah perubahan jadwal.
+
+<Tip>
+  DingTalk mengirim paling banyak satu peristiwa per karyawan dalam satu menit, meskipun karyawan tersebut absen masuk atau pulang beberapa kali. Untuk mengambil setiap catatan absen, panggil API [Dapatkan detail absen](/id/open/development/attendance-clock-in-record-is-open).
+</Tip>
+
+## Jenis aplikasi yang didukung
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi internal | Didukung | Didukung | Tidak didukung |
+
+## Berlangganan peristiwa
+
+<Steps>
+  <Step title="Periksa izin aplikasi">
+    Pilih aplikasi Anda di [Platform Pengembang](https://open-dev.dingtalk.io/){target="_blank"}, lalu buka **Konfigurasi Pengembangan > Kelola izin**. [Ajukan permohonan izin](/id/open/development/add-api-permission) sesuai petunjuk di konsol. Untuk mengambil detail absen melalui API, ajukan juga izin baca data absensi.
+  </Step>
+  <Step title="Konfigurasikan metode pengiriman">
+    Buka **Konfigurasi Pengembangan > Langganan Peristiwa**. Untuk [push Stream](/id/open/dingstart/configure-stream-push), jalankan layanan penerima, verifikasi koneksi, lalu simpan konfigurasi. Daftar peristiwa akan muncul jika setidaknya satu koneksi di bagian **Stream yang Terhubung** aktif. Untuk [push HTTP](/id/open/dingstart/configure-http-push), verifikasi URL callback terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan publikasikan versi aplikasi">
+    Di bagian **Peristiwa Absensi**, aktifkan **Karyawan Absen Masuk atau Pulang**. Perubahan pada sakelar otomatis tersimpan. Buka **Publikasi Aplikasi > Manajemen Versi dan Rilis**, periksa izin dan cakupan pengguna, lalu publikasikan versi aplikasi agar perubahan berlaku. Lakukan absen masuk dengan akun uji yang termasuk dalam cakupan tersebut, lalu periksa log layanan penerima.
+  </Step>
+</Steps>
+
+## Payload peristiwa
+
+Kedua metode pengiriman mengembalikan array catatan absen bernama `dataList`. Baca `data.dataList` pada peristiwa Stream yang telah diurai atau `dataList` pada permintaan HTTP yang telah didekripsi. Nama field membedakan huruf besar dan kecil.
+
+### Field di setiap catatan absen
+
+| Field | Tipe | Contoh | Deskripsi |
+| --- | --- | --- | --- |
+| `address` | string | `Kantor Contoh` | Lokasi absen. |
+| `checkTime` | long | `1767229200000` | Waktu absen dalam bentuk stempel waktu Unix (milidetik). |
+| `corpId` | string | `org_demo` | ID organisasi tempat karyawan bekerja. |
+| `locationResult` | string | `Normal` | Hasil penentuan lokasi. `Normal` menunjukkan bahwa karyawan berada di area kerja, sedangkan `Outside` menunjukkan kerja lapangan. |
+| `groupId` | string | `group_a` | ID grup absensi. |
+| `latitude` | double | `1.28` | Garis lintang lokasi absen. |
+| `bizId` | string | `record_42` | ID bisnis yang terkait dengan catatan absen. |
+| `locationMethod` | string | `MAP` | Metode absen. `MAP` menunjukkan absensi berbasis lokasi dan `WIFI` menunjukkan absensi melalui Wi-Fi. |
+| `userId` | string | `user_a` | ID pengguna karyawan. |
+| `deviceSN` | string | `SN_demo` | Nomor seri perangkat. Hanya dikembalikan jika tersedia dan absen dilakukan melalui perangkat. |
+| `checkByUser` | boolean | `true` | `true` jika karyawan melakukan absen sendiri. `false` jika sistem menghitung ulang data absensi, misalnya setelah perubahan jadwal. |
+| `longitude` | double | `103.85` | Garis bujur lokasi absen. |
+
+Contoh berikut menggunakan data yang telah dianonimkan. Samarkan data sensitif seperti ID pengguna, alamat, koordinat, dan nomor seri perangkat di log.
+
+### Field dan contoh untuk setiap metode pengiriman
+
+<Tabs>
+  <Tab title="Stream">
+    Klien Stream mengembalikan objek peristiwa yang telah diurai seperti contoh berikut. Proses setiap catatan di `data.dataList`.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi terpadu. Field wajib. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi tempat peristiwa terjadi. |
+    | `eventType` | String | `attendance_check_record` | Tipe peristiwa. Nilainya selalu `attendance_check_record`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+    | `eventBornTime` | Long | `1767229200100` | Waktu pembuatan peristiwa dalam milidetik. |
+    | `data` | object | — | Data peristiwa. |
+    | `data.dataList` | array | — | Daftar catatan absen. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_check_record",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "address": "Kantor Contoh",
+            "checkTime": 1767229200000,
+            "corpId": "org_demo",
+            "locationResult": "Normal",
+            "groupId": "group_a",
+            "latitude": 1.28,
+            "bizId": "record_42",
+            "locationMethod": "MAP",
+            "userId": "user_a",
+            "checkByUser": true,
+            "longitude": 103.85
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="Lihat frame WebSocket mentah">
+      Dalam frame mentah, `headers` berisi metadata peristiwa dan stempel waktu berupa string. Uraikan `data` sebagai JSON untuk mengakses `dataList`.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_check_record",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"address\":\"Kantor Contoh\",\"checkTime\":1767229200000,\"corpId\":\"org_demo\",\"locationResult\":\"Normal\",\"groupId\":\"group_a\",\"latitude\":1.28,\"bizId\":\"record_42\",\"locationMethod\":\"MAP\",\"userId\":\"user_a\",\"checkByUser\":true,\"longitude\":103.85}]}"
+      }
+      ```
+    </Accordion>
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi peristiwa duplikat. Kembalikan `SUCCESS` setelah memproses peristiwa atau menyimpannya dalam antrean persisten. Untuk peristiwa duplikat, konfirmasikan penerimaan tanpa menulis ulang data. Jika pemrosesan gagal karena kendala sementara, kembalikan `LATER` untuk meminta pengiriman ulang.
+
+    Jika menggunakan SDK Stream, kembalikan status pemrosesan. Jika Anda menangani frame WebSocket secara langsung, sertakan nilai `headers.messageId` dari pengiriman saat ini dalam respons tanpa mengubahnya.
+
+    **Pemrosesan berhasil**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Coba lagi nanti**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Saat menerima permintaan HTTP POST, verifikasi tanda tangannya, lalu dekripsi nilai `encrypt` dalam isi permintaan untuk membaca field berikut.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_check_record` | Tipe peristiwa. Nilainya selalu `attendance_check_record`. |
+    | `EventTime` | Long | `1767229200100` | Waktu terjadinya peristiwa dalam milidetik. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi tanpa makna bisnis. Kunci ini berbeda dari `bizId` pada catatan absen. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+    | `dataList` | array | — | Daftar catatan absen. |
+
+    **Contoh permintaan setelah didekripsi**
+
+    ```json
+    {
+      "EventType": "attendance_check_record",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "address": "Kantor Contoh",
+          "checkTime": 1767229200000,
+          "corpId": "org_demo",
+          "locationResult": "Normal",
+          "groupId": "group_a",
+          "latitude": 1.28,
+          "bizId": "record_42",
+          "locationMethod": "MAP",
+          "userId": "user_a",
+          "checkByUser": true,
+          "longitude": 103.85
+        }
+      ]
+    }
+    ```
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi duplikat dan memproses setiap peristiwa satu kali. Setelah berhasil, enkripsi string `success` dalam huruf kecil, tanda tangani respons, lalu kembalikan JSON berikut. Buat nilai baru untuk setiap respons. Nilai dalam contoh ini hanya sebagai ilustrasi. Lihat [Ikhtisar HTTP Callback](/id/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Pemecahan masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tidak muncul dalam daftar?">
+    Periksa organisasi, jenis aplikasi, dan ketersediaan peristiwa. Meskipun organisasi Anda sudah mengaktifkan Absensi, pastikan aplikasi Anda dapat berlangganan peristiwa ini. Jika menggunakan Stream, pastikan konfigurasi tersimpan dan setidaknya satu koneksi aktif.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi sudah dipublikasikan, karyawan termasuk dalam cakupan pengguna, dan layanan penerima berjalan. Tunggu lebih dari satu menit sebelum absen masuk lagi, lalu cari `attendance_check_record` di log layanan penerima.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa duplikat?">
+    Periksa apakah konfirmasi penerimaan sebelumnya berhasil. Untuk Stream, gunakan `messageId` dari pengiriman saat ini. Untuk HTTP, kembalikan respons yang telah dienkripsi dan ditandatangani. Gunakan `eventId` agar peristiwa yang sama tidak diproses berulang kali.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi terkait
+
+- [Ikhtisar Event Subscription](/id/open/development/event-subscription-overview)
+- [Mengembangkan Layanan Push Event](/id/open/development/develop-stream-mode-push-server)
+- [Dapatkan detail absen](/id/open/development/attendance-clock-in-record-is-open)

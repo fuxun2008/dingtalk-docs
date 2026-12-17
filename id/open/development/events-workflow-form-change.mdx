@@ -1,0 +1,244 @@
+---
+title: "Perubahan status templat persetujuan"
+description: "Sinkronkan templat persetujuan saat admin membuat, mengedit, mengaktifkan, menonaktifkan, menghapus, atau mengubah urutan templat."
+canonical: "https://help.dingtalk.io/id/open/development/events-workflow-form-change"
+"og:locale": "id_ID"
+---
+
+## Informasi peristiwa
+
+| Properti | Nilai |
+| --- | --- |
+| Nama peristiwa | Perubahan status templat persetujuan |
+| Tipe peristiwa | `workflow_form_change` |
+
+## Kapan DingTalk mengirim peristiwa ini?
+
+DingTalk mengirim peristiwa ini saat admin mengubah templat formulir di Persetujuan OA. Payload memuat ID templat dan jenis tindakan.
+
+<Tip>
+  Cocokkan templat berdasarkan `formCode`. Peristiwa `published` menandakan templat diaktifkan, sedangkan `invalid` menandakan templat dinonaktifkan. Peristiwa `sort` hanya mengubah posisi templat dalam daftar.
+</Tip>
+
+## Jenis aplikasi yang didukung
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi internal | Didukung | Didukung | Tidak didukung |
+
+## Berlangganan peristiwa
+
+<Steps>
+  <Step title="Periksa izin aplikasi">
+    Pilih aplikasi Anda di [Platform Pengembang](https://open-dev.dingtalk.io/){target="_blank"}, lalu buka **Konfigurasi Pengembangan > Kelola izin**. [Ajukan permohonan izin](/id/open/development/add-api-permission) sesuai petunjuk di konsol.
+  </Step>
+  <Step title="Konfigurasikan metode pengiriman">
+    Buka **Konfigurasi Pengembangan > Langganan Peristiwa**. Untuk [push Stream](/id/open/dingstart/configure-stream-push), jalankan layanan penerima, verifikasi koneksi, lalu simpan konfigurasi. Daftar peristiwa akan muncul jika setidaknya satu koneksi di bagian **Stream yang Terhubung** aktif. Untuk [push HTTP](/id/open/dingstart/configure-http-push), verifikasi URL callback terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan publikasikan versi aplikasi">
+    Di bagian **Peristiwa Persetujuan OA**, aktifkan **Perubahan status templat persetujuan**. Perubahan pada sakelar otomatis tersimpan. Buka **Publikasi Aplikasi > Manajemen Versi dan Rilis**, periksa izin dan cakupan pengguna, lalu publikasikan versi aplikasi agar perubahan berlaku. Picu perubahan menggunakan akun uji yang termasuk dalam cakupan pengguna aplikasi, lalu periksa log layanan penerima.
+  </Step>
+</Steps>
+
+## Payload peristiwa
+
+Untuk Stream, baca field berikut dari objek `data` yang telah diurai. Untuk HTTP, baca field ini di tingkat teratas isi permintaan yang telah didekripsi. Nama field membedakan huruf besar dan kecil.
+
+### Field data bisnis
+
+| Field | Tipe | Contoh | Deskripsi |
+| --- | --- | --- | --- |
+| `corpId` | string | `org_demo` | ID organisasi. |
+| `appUuid` | string | `org_demo` | UUID aplikasi formulir atau ID organisasi. |
+| `formCode` | string | `PROC-DEMO` | Kode templat formulir. |
+| `name` | string | `Pengajuan absen susulan` | Nama formulir. |
+| `bizCategoryId` | string | `attendance.supply` | ID kategori bisnis templat persetujuan. |
+| `appType` | number | `0` | `0` untuk formulir alur kerja atau `1` untuk formulir data. |
+| `creatorUserId` | string | `admin_a` | ID pengguna pembuat templat. |
+| `modifierUserId` | string | `admin_b` | ID pengguna terakhir yang mengedit templat. |
+| `createTime` | number | `1767139200000` | Waktu pembuatan templat dalam milidetik. |
+| `modifyTime` | number | `1767229200000` | Waktu perubahan terakhir dalam milidetik. |
+| `type` | string | `update` | `create` untuk membuat templat, `update` untuk mengeditnya, `published` untuk mengaktifkannya, `invalid` untuk menonaktifkannya, `delete` untuk menghapusnya, dan `sort` untuk mengubah urutannya. |
+| `appIds` | array | `["1"]` | Daftar ID aplikasi terkait. |
+| `resource` | string | `/workflow_form_change/bizCategoryId/attendance.supply/processCode/PROC-DEMO/type/update` | Aturan langganan untuk peristiwa templat ini. |
+
+<Note>
+  Contoh berikut menggunakan angka untuk `appType`, `createTime`, dan `modifyTime`. Jika nilai numerik dikirim sebagai string, periksa tipe datanya sebelum membandingkan nilai.
+</Note>
+
+Contoh berikut menggunakan data fiktif. Samarkan data pribadi dan informasi bisnis sebelum mencatat peristiwa di log.
+
+### Field dan contoh untuk setiap metode pengiriman
+
+<Tabs>
+  <Tab title="Stream">
+    Contoh berikut menunjukkan objek peristiwa setelah diurai oleh klien Stream.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi terpadu. Field wajib. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi tempat peristiwa terjadi. |
+    | `eventType` | String | `workflow_form_change` | Tipe peristiwa. Nilainya selalu `workflow_form_change`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+    | `eventBornTime` | Long | `1767229200100` | Waktu pembuatan peristiwa dalam milidetik. |
+    | `data` | object | — | Data peristiwa. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "workflow_form_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "corpId": "org_demo",
+        "appUuid": "org_demo",
+        "formCode": "PROC-DEMO",
+        "name": "Pengajuan absen susulan",
+        "bizCategoryId": "attendance.supply",
+        "appType": 0,
+        "creatorUserId": "admin_a",
+        "modifierUserId": "admin_b",
+        "createTime": 1767139200000,
+        "modifyTime": 1767229200000,
+        "type": "update",
+        "appIds": [
+          "1"
+        ],
+        "resource": "/workflow_form_change/bizCategoryId/attendance.supply/processCode/PROC-DEMO/type/update"
+      }
+    }
+    ```
+
+    <Accordion title="Lihat frame WebSocket mentah">
+      Frame mentah menyimpan metadata peristiwa di `headers`. Stempel waktu berupa string. Uraikan `data` sebagai JSON untuk membaca field data bisnis.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "workflow_form_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"corpId\":\"org_demo\",\"appUuid\":\"org_demo\",\"formCode\":\"PROC-DEMO\",\"name\":\"Pengajuan absen susulan\",\"bizCategoryId\":\"attendance.supply\",\"appType\":0,\"creatorUserId\":\"admin_a\",\"modifierUserId\":\"admin_b\",\"createTime\":1767139200000,\"modifyTime\":1767229200000,\"type\":\"update\",\"appIds\":[\"1\"],\"resource\":\"/workflow_form_change/bizCategoryId/attendance.supply/processCode/PROC-DEMO/type/update\"}"
+      }
+      ```
+    </Accordion>
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi peristiwa duplikat. Kembalikan `SUCCESS` setelah memproses peristiwa atau menyimpannya dalam antrean persisten. Untuk peristiwa duplikat, konfirmasikan penerimaan tanpa menulis ulang data. Jika pemrosesan gagal karena kendala sementara, kembalikan `LATER` untuk meminta pengiriman ulang.
+
+    Jika menggunakan SDK Stream, kembalikan status pemrosesan. Jika Anda menangani frame WebSocket secara langsung, sertakan nilai `headers.messageId` dari pengiriman saat ini dalam respons tanpa mengubahnya.
+
+    **Pemrosesan berhasil**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Coba lagi nanti**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Saat menerima permintaan HTTP POST, verifikasi tanda tangannya, lalu dekripsi nilai `encrypt` dalam isi permintaan untuk membaca field berikut.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `workflow_form_change` | Tipe peristiwa. Nilainya selalu `workflow_form_change`. |
+    | `EventTime` | Long | `1767229200100` | Waktu terjadinya peristiwa dalam milidetik. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi untuk pengiriman ini. Nilainya tidak memiliki makna bisnis. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+
+    **Contoh permintaan setelah didekripsi**
+
+    ```json
+    {
+      "EventType": "workflow_form_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "corpId": "org_demo",
+      "appUuid": "org_demo",
+      "formCode": "PROC-DEMO",
+      "name": "Pengajuan absen susulan",
+      "bizCategoryId": "attendance.supply",
+      "appType": 0,
+      "creatorUserId": "admin_a",
+      "modifierUserId": "admin_b",
+      "createTime": 1767139200000,
+      "modifyTime": 1767229200000,
+      "type": "update",
+      "appIds": [
+        "1"
+      ],
+      "resource": "/workflow_form_change/bizCategoryId/attendance.supply/processCode/PROC-DEMO/type/update"
+    }
+    ```
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi duplikat dan memproses setiap peristiwa satu kali. Setelah berhasil, enkripsi string `success` dalam huruf kecil, tanda tangani respons, lalu kembalikan JSON berikut. Buat nilai baru untuk setiap respons. Nilai dalam contoh ini hanya sebagai ilustrasi. Lihat [Ikhtisar HTTP Callback](/id/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Pemecahan masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tidak muncul dalam daftar?">
+    Periksa organisasi, jenis aplikasi, dan ketersediaan peristiwa untuk aplikasi ini. Jika menggunakan Stream, simpan konfigurasi dan pastikan setidaknya satu koneksi aktif.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi sudah dipublikasikan, akun termasuk dalam cakupan pengguna, dan layanan penerima berjalan. Picu perubahan seperti yang dijelaskan di atas, lalu cari `workflow_form_change` di log layanan penerima.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa duplikat?">
+    Periksa apakah konfirmasi penerimaan sebelumnya berhasil. Untuk Stream, gunakan `messageId` dari pengiriman saat ini. Untuk HTTP, kembalikan respons yang telah dienkripsi dan ditandatangani. Gunakan `eventId` agar peristiwa yang sama tidak diproses berulang kali.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi terkait
+
+- [Ikhtisar Event Subscription](/id/open/development/event-subscription-overview)
+- [Mengembangkan Layanan Push Event](/id/open/development/develop-stream-mode-push-server)
+- [Mendapatkan semua formulir yang dapat dikelola di organisasi saat ini](/id/open/development/get-all-manageable-forms-for-the-current-enterprise)
+- [Instans persetujuan dimulai atau selesai](/id/open/development/event-bpms-instance-change)

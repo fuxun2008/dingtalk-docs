@@ -1,0 +1,235 @@
+---
+title: "Notifikasi batas waktu Persetujuan OA"
+description: "Urai notifikasi batas waktu Persetujuan OA untuk mengidentifikasi aturan, tugas, tindakan, dan penerima."
+canonical: "https://help.dingtalk.io/id/open/development/events-oa-timeout-plugin-task-msg"
+"og:locale": "id_ID"
+---
+
+## Informasi peristiwa
+
+| Properti | Nilai |
+| --- | --- |
+| Nama peristiwa | Notifikasi batas waktu Persetujuan OA |
+| Tipe peristiwa | `oa_timeout_plugin_task_msg` |
+
+## Kapan DingTalk mengirim peristiwa ini?
+
+Saat plugin batas waktu Persetujuan OA memberi tahu pihak terkait, DingTalk juga mengirim notifikasi ke aplikasi yang berlangganan. Gunakan notifikasi ini untuk mengatur pengingat atau tindak lanjut di sistem Anda.
+
+<Tip>
+  Setelah membaca peristiwa, uraikan string `msg` sebagai JSON. Jika Anda memerlukan detail aturan, uraikan string `taskContent` di dalamnya secara terpisah. Pengingat saja belum menunjukkan keputusan akhir.
+</Tip>
+
+## Jenis aplikasi yang didukung
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi internal | Didukung | Didukung | Tidak didukung |
+
+## Berlangganan peristiwa
+
+<Steps>
+  <Step title="Periksa izin aplikasi">
+    Pilih aplikasi Anda di [Platform Pengembang](https://open-dev.dingtalk.io/){target="_blank"}, lalu buka **Konfigurasi Pengembangan > Kelola izin**. [Ajukan permohonan izin](/id/open/development/add-api-permission) sesuai petunjuk di konsol.
+  </Step>
+  <Step title="Konfigurasikan metode pengiriman">
+    Buka **Konfigurasi Pengembangan > Langganan Peristiwa**. Untuk [push Stream](/id/open/dingstart/configure-stream-push), jalankan layanan penerima, verifikasi koneksi, lalu simpan konfigurasi. Daftar peristiwa akan muncul jika setidaknya satu koneksi di bagian **Stream yang Terhubung** aktif. Untuk [push HTTP](/id/open/dingstart/configure-http-push), verifikasi URL callback terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan publikasikan versi aplikasi">
+    Di bagian **Peristiwa Persetujuan OA**, aktifkan **Notifikasi batas waktu Persetujuan OA**. Perubahan pada sakelar otomatis tersimpan. Buka **Publikasi Aplikasi > Manajemen Versi dan Rilis**, periksa izin dan cakupan pengguna, lalu publikasikan versi aplikasi agar perubahan berlaku. Picu perubahan menggunakan akun uji yang termasuk dalam cakupan pengguna aplikasi, lalu periksa log layanan penerima.
+  </Step>
+</Steps>
+
+## Payload peristiwa
+
+Untuk Stream, baca field berikut dari objek `data` yang telah diurai. Untuk HTTP, baca field ini di tingkat teratas isi permintaan yang telah didekripsi. Nama field membedakan huruf besar dan kecil.
+
+### Field data bisnis
+
+| Field | Tipe | Contoh | Deskripsi |
+| --- | --- | --- | --- |
+| `msg` | string | — | Detail notifikasi dalam bentuk string JSON. |
+| `activityId` | string | `act_a` | ID langkah dalam alur kerja. |
+| `instanceId` | string | `inst_42` | ID instans persetujuan. |
+| `corpId` | string | `org_demo` | ID organisasi. |
+| `processCode` | string | `PROC-DEMO` | Kode unik templat persetujuan. |
+| `sysParam` | object | `{}` | Parameter sistem untuk callback. Nilainya dapat berupa objek kosong. |
+| `msgTag` | string | `taskTrigger` | Jenis notifikasi. |
+| `taskId` | string | `12345` | ID tugas persetujuan. |
+
+### Field dalam pesan yang telah diurai
+
+Field berikut terdapat dalam string JSON `msg`. Contoh ini menunjukkan pengingat yang dikirim tiga menit setelah penghitung waktu dimulai.
+
+| Field | Tipe | Contoh | Deskripsi |
+| --- | --- | --- | --- |
+| `taskExeTime` | long | `1767229200000` | Waktu eksekusi tugas yang dijadwalkan, dalam milidetik. |
+| `pluginTaskId` | long | `123456` | ID tugas dari penjadwal. Pertahankan presisi bilangan bulat saat mengurai ID bernilai besar. |
+| `triggerType` | integer | `1` | `1` untuk aturan berdasarkan durasi yang telah berlalu atau `2` untuk aturan berdasarkan waktu tetap. |
+| `actionType` | string | `remind` | `remind` untuk mengirim pengingat, `agree` untuk menyetujui, `forward` untuk mengalihkan tugas, dan `refuse` untuk menolak. |
+| `isRemind` | boolean | `true` | Menunjukkan apakah pengingat dikirim. |
+| `userIds` | array | `["user_b"]` | ID pengguna penerima notifikasi. |
+| `taskContent` | string | — | Konfigurasi aturan dalam bentuk string JSON pada contoh ini. |
+
+Contoh berikut menggunakan data fiktif. Samarkan data pribadi dan informasi bisnis sebelum mencatat peristiwa di log.
+
+### Field dan contoh untuk setiap metode pengiriman
+
+<Tabs>
+  <Tab title="Stream">
+    Contoh berikut menunjukkan objek peristiwa setelah diurai oleh klien Stream.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi terpadu. Field wajib. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi tempat peristiwa terjadi. |
+    | `eventType` | String | `oa_timeout_plugin_task_msg` | Tipe peristiwa. Nilainya selalu `oa_timeout_plugin_task_msg`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+    | `eventBornTime` | Long | `1767229200100` | Waktu pembuatan peristiwa dalam milidetik. |
+    | `data` | object | — | Data peristiwa. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "oa_timeout_plugin_task_msg",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "msg": "{\"taskExeTime\":1767229200000,\"pluginTaskId\":123456,\"triggerType\":1,\"actionType\":\"remind\",\"isRemind\":true,\"userIds\":[\"user_b\"],\"taskContent\":\"{\\\"expiresUnit\\\":\\\"days\\\",\\\"activityId\\\":\\\"act_a\\\",\\\"groups\\\":{\\\"reminders\\\":[{\\\"name\\\":\\\"Penyetuju saat ini\\\",\\\"id\\\":\\\"approver\\\",\\\"type\\\":\\\"sys\\\"}],\\\"actionType\\\":\\\"remind\\\",\\\"triggerUnit\\\":\\\"minutes\\\",\\\"triggerTime\\\":3,\\\"remindTypes\\\":[\\\"dingMsg\\\"],\\\"addTaskRemark\\\":true},\\\"triggerType\\\":1,\\\"expiresTime\\\":0}\"}",
+        "activityId": "act_a",
+        "instanceId": "inst_42",
+        "corpId": "org_demo",
+        "processCode": "PROC-DEMO",
+        "sysParam": {},
+        "msgTag": "taskTrigger",
+        "taskId": "12345"
+      }
+    }
+    ```
+
+    <Accordion title="Lihat frame WebSocket mentah">
+      Frame mentah menyimpan metadata peristiwa di `headers`. Stempel waktu berupa string. Uraikan `data` sebagai JSON untuk membaca field data bisnis.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "oa_timeout_plugin_task_msg",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"msg\":\"{\\\"taskExeTime\\\":1767229200000,\\\"pluginTaskId\\\":123456,\\\"triggerType\\\":1,\\\"actionType\\\":\\\"remind\\\",\\\"isRemind\\\":true,\\\"userIds\\\":[\\\"user_b\\\"],\\\"taskContent\\\":\\\"{\\\\\\\"expiresUnit\\\\\\\":\\\\\\\"days\\\\\\\",\\\\\\\"activityId\\\\\\\":\\\\\\\"act_a\\\\\\\",\\\\\\\"groups\\\\\\\":{\\\\\\\"reminders\\\\\\\":[{\\\\\\\"name\\\\\\\":\\\\\\\"Penyetuju saat ini\\\\\\\",\\\\\\\"id\\\\\\\":\\\\\\\"approver\\\\\\\",\\\\\\\"type\\\\\\\":\\\\\\\"sys\\\\\\\"}],\\\\\\\"actionType\\\\\\\":\\\\\\\"remind\\\\\\\",\\\\\\\"triggerUnit\\\\\\\":\\\\\\\"minutes\\\\\\\",\\\\\\\"triggerTime\\\\\\\":3,\\\\\\\"remindTypes\\\\\\\":[\\\\\\\"dingMsg\\\\\\\"],\\\\\\\"addTaskRemark\\\\\\\":true},\\\\\\\"triggerType\\\\\\\":1,\\\\\\\"expiresTime\\\\\\\":0}\\\"}\",\"activityId\":\"act_a\",\"instanceId\":\"inst_42\",\"corpId\":\"org_demo\",\"processCode\":\"PROC-DEMO\",\"sysParam\":{},\"msgTag\":\"taskTrigger\",\"taskId\":\"12345\"}"
+      }
+      ```
+    </Accordion>
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi peristiwa duplikat. Kembalikan `SUCCESS` setelah memproses peristiwa atau menyimpannya dalam antrean persisten. Untuk peristiwa duplikat, konfirmasikan penerimaan tanpa menulis ulang data. Jika pemrosesan gagal karena kendala sementara, kembalikan `LATER` untuk meminta pengiriman ulang.
+
+    Jika menggunakan SDK Stream, kembalikan status pemrosesan. Jika Anda menangani frame WebSocket secara langsung, sertakan nilai `headers.messageId` dari pengiriman saat ini dalam respons tanpa mengubahnya.
+
+    **Pemrosesan berhasil**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Coba lagi nanti**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Saat menerima permintaan HTTP POST, verifikasi tanda tangannya, lalu dekripsi nilai `encrypt` dalam isi permintaan untuk membaca field berikut.
+
+    | Field | Tipe | Contoh | Deskripsi |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `oa_timeout_plugin_task_msg` | Tipe peristiwa. Nilainya selalu `oa_timeout_plugin_task_msg`. |
+    | `EventTime` | Long | `1767229200100` | Waktu terjadinya peristiwa dalam milidetik. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi untuk pengiriman ini. Nilainya tidak memiliki makna bisnis. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan untuk mendeteksi duplikat. |
+
+    **Contoh permintaan setelah didekripsi**
+
+    ```json
+    {
+      "EventType": "oa_timeout_plugin_task_msg",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "msg": "{\"taskExeTime\":1767229200000,\"pluginTaskId\":123456,\"triggerType\":1,\"actionType\":\"remind\",\"isRemind\":true,\"userIds\":[\"user_b\"],\"taskContent\":\"{\\\"expiresUnit\\\":\\\"days\\\",\\\"activityId\\\":\\\"act_a\\\",\\\"groups\\\":{\\\"reminders\\\":[{\\\"name\\\":\\\"Penyetuju saat ini\\\",\\\"id\\\":\\\"approver\\\",\\\"type\\\":\\\"sys\\\"}],\\\"actionType\\\":\\\"remind\\\",\\\"triggerUnit\\\":\\\"minutes\\\",\\\"triggerTime\\\":3,\\\"remindTypes\\\":[\\\"dingMsg\\\"],\\\"addTaskRemark\\\":true},\\\"triggerType\\\":1,\\\"expiresTime\\\":0}\"}",
+      "activityId": "act_a",
+      "instanceId": "inst_42",
+      "corpId": "org_demo",
+      "processCode": "PROC-DEMO",
+      "sysParam": {},
+      "msgTag": "taskTrigger",
+      "taskId": "12345"
+    }
+    ```
+
+    **Menerima peristiwa dan mengonfirmasi penerimaan**
+
+    Gunakan `eventId` untuk mendeteksi duplikat dan memproses setiap peristiwa satu kali. Setelah berhasil, enkripsi string `success` dalam huruf kecil, tanda tangani respons, lalu kembalikan JSON berikut. Buat nilai baru untuk setiap respons. Nilai dalam contoh ini hanya sebagai ilustrasi. Lihat [Ikhtisar HTTP Callback](/id/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Pemecahan masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tidak muncul dalam daftar?">
+    Periksa organisasi, jenis aplikasi, dan ketersediaan peristiwa untuk aplikasi ini. Jika menggunakan Stream, simpan konfigurasi dan pastikan setidaknya satu koneksi aktif.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi sudah dipublikasikan, akun termasuk dalam cakupan pengguna, dan layanan penerima berjalan. Picu perubahan seperti yang dijelaskan di atas, lalu cari `oa_timeout_plugin_task_msg` di log layanan penerima.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa duplikat?">
+    Periksa apakah konfirmasi penerimaan sebelumnya berhasil. Untuk Stream, gunakan `messageId` dari pengiriman saat ini. Untuk HTTP, kembalikan respons yang telah dienkripsi dan ditandatangani. Gunakan `eventId` agar peristiwa yang sama tidak diproses berulang kali.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi terkait
+
+- [Ikhtisar Event Subscription](/id/open/development/event-subscription-overview)
+- [Mengembangkan Layanan Push Event](/id/open/development/develop-stream-mode-push-server)
+- [Ikhtisar Persetujuan OA](/id/open/development/workflow-overview)
+- [Tugas persetujuan dimulai, selesai, atau dialihkan](/id/open/development/event-bpms-task-change)

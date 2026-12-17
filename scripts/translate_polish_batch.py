@@ -19,7 +19,7 @@
 
 CLI:
   python3 scripts/translate_polish_batch.py --root docs --lang en
-  python3 scripts/translate_polish_batch.py --root docs --lang ja --concurrency 4
+  python3 scripts/translate_polish_batch.py --root docs --lang ja --concurrency 1
   python3 scripts/translate_polish_batch.py --root aitable --lang en --only aitable/dashboard --limit 3
   python3 scripts/translate_polish_batch.py --root docs --lang en --force
   python3 scripts/translate_polish_batch.py --root docs --lang en --dry-run --limit 2
@@ -32,6 +32,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import sys
 import time
 from dataclasses import dataclass, asdict
@@ -487,6 +488,10 @@ def write_report(results: list[FileResult], out_dir: Path, started: float, ended
 
 
 async def main_async(args: argparse.Namespace) -> int:
+    cli_bin = os.environ.get("CLAUDE_CLI_BIN") or "claude"
+    if not args.dry_run and not shutil.which(cli_bin):
+        print("[err] 未找到翻译 CLI。请设置 CLAUDE_CLI_BIN 指向可执行文件，或使用 --dry-run 预检。", file=sys.stderr)
+        return 2
     model = args.model or os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-7")
     glossary = load_glossary(args.lang)
     system_prompt = build_system_prompt(args.lang, args.root)
@@ -501,7 +506,7 @@ async def main_async(args: argparse.Namespace) -> int:
         f"concurrency={args.concurrency} model={model} timeout={args.timeout}s"
     )
     if args.dry_run:
-        print("[info] dry-run：只统计命中术语 + 字符数，不调 LLM、不写文件")
+        print("[info] dry-run：只统计命中术语 + 字符数，不调 LLM、只写预检报告")
     if args.force:
         print("[info] force=true：忽略 polished 标记，重新打磨")
 
@@ -530,6 +535,8 @@ async def main_async(args: argparse.Namespace) -> int:
 
     ended = time.time()
     out_dir = OUTPUT_DIR / args.lang
+    if args.dry_run:
+        out_dir = out_dir / "dry-run"
     write_report(results, out_dir, started, ended)
 
     failed = [r for r in results if r.status == "failed"]
@@ -546,7 +553,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--root", required=True, help="产品根目录名，如 docs / aitable")
     p.add_argument("--lang", required=True, choices=["en", "ja", "id", "ms"])
-    p.add_argument("--concurrency", type=int, default=4)
+    p.add_argument("--concurrency", type=int, default=1)
     p.add_argument("--model", default=None, help="覆盖默认 ANTHROPIC_MODEL")
     p.add_argument("--timeout", type=int, default=240, help="单次 claude CLI 调用超时秒数")
     p.add_argument("--only", default=None, help="只跑路径前缀，如 docs/dingtalk-docs")

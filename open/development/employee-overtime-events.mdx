@@ -1,0 +1,243 @@
+---
+title: "Employee Overtime Recorded"
+description: "Receive details when overtime recorded through the attendance API is converted to compensatory time off."
+canonical: "https://help.dingtalk.io/open/development/employee-overtime-events"
+"og:locale": "en_US"
+---
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Employee Overtime Recorded |
+| Event type | `attendance_overtime_duration` |
+
+## When DingTalk Sends This Event
+
+DingTalk sends this event when an internal app records overtime through the attendance API and the entry triggers a conversion to compensatory time off.
+
+<Tip>
+  Use `key` to locate the employee’s daily total. On `modify`, update that total instead of adding the full duration again. Use `eventId` to detect repeat deliveries.
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Supported | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **Attendance Events**, turn on **Employee Overtime Recorded**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Trigger the change with an in-scope test account and check the receiver logs.
+  </Step>
+</Steps>
+
+## Event Payload
+
+Read each overtime record in `data.dataList` for a parsed Stream event or `dataList` for a decrypted HTTP request. The employee ID field is spelled `userid` in lowercase.
+
+### Business Fields
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `workHoursPerDay` | integer | `8` | Working hours for the day. |
+| `overtimeDayType` | string | `workDay` | Day category, such as a workday (`workDay`), rest day or public holiday. |
+| `overtimeDay` | integer | `0` | Overtime duration in days. |
+| `workDate` | long | `1767139200000` | Work date as a Unix timestamp in milliseconds. |
+| `corpId` | string | `org_demo` | Organization ID. |
+| `action` | string | `modify` | `add` creates a conversion. `modify` adjusts the duration for that day. |
+| `overtimeHour` | float | `2.0` | Overtime duration in hours. |
+| `vacationRate` | float | `1.5` | Multiply the overtime hours by this rate to get the equivalent hours of leave. |
+| `workMinutesPerDay` | integer | `480` | Working time for the day in minutes. |
+| `userid` | string | `user_a` | Employee’s user ID. |
+| `key` | string | `summary_42` | Unique key for the combination of organization, employee and date. |
+| `timestamp` | long | `1767229200000` | Time of the change in milliseconds. |
+
+The examples use fictitious values. Mask personal data and business details before logging events.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    The following example shows the event after the Stream client parses it.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | Unified app ID. Required. |
+    | `eventCorpId` | String | `org_demo` | ID of the organization where the event occurred. |
+    | `eventType` | String | `attendance_overtime_duration` | Event type. Always `attendance_overtime_duration`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `eventBornTime` | Long | `1767229200100` | Event creation time in milliseconds. |
+    | `data` | object | — | Event data. |
+    | `data.dataList` | array | — | List of overtime records. |
+
+    **Example event**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_overtime_duration",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "workHoursPerDay": 8,
+            "overtimeDayType": "workDay",
+            "overtimeDay": 0,
+            "workDate": 1767139200000,
+            "corpId": "org_demo",
+            "action": "modify",
+            "overtimeHour": 2.0,
+            "vacationRate": 1.5,
+            "workMinutesPerDay": 480,
+            "userid": "user_a",
+            "key": "summary_42",
+            "timestamp": 1767229200000
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="View the raw WebSocket frame">
+      The raw frame stores event metadata in `headers`. Timestamps are strings. Parse `data` as JSON to read the business fields.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_overtime_duration",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"workHoursPerDay\":8,\"overtimeDayType\":\"workDay\",\"overtimeDay\":0,\"workDate\":1767139200000,\"corpId\":\"org_demo\",\"action\":\"modify\",\"overtimeHour\":2.0,\"vacationRate\":1.5,\"workMinutesPerDay\":480,\"userid\":\"user_a\",\"key\":\"summary_42\",\"timestamp\":1767229200000}]}"
+      }
+      ```
+    </Accordion>
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_overtime_duration` | Event type. Always `attendance_overtime_duration`. |
+    | `EventTime` | Long | `1767229200100` | Event time in milliseconds. |
+    | `CorpId` | String | `org_demo` | Organization ID. |
+    | `BizId` | String | `delivery_42` | Idempotency key for this delivery. It has no business meaning. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `dataList` | array | — | List of overtime records. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "attendance_overtime_duration",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "workHoursPerDay": 8,
+          "overtimeDayType": "workDay",
+          "overtimeDay": 0,
+          "workDate": 1767139200000,
+          "corpId": "org_demo",
+          "action": "modify",
+          "overtimeHour": 2.0,
+          "vacationRate": 1.5,
+          "workMinutesPerDay": 480,
+          "userid": "user_a",
+          "key": "summary_42",
+          "timestamp": 1767229200000
+        }
+      ]
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    Use `eventId` to detect duplicates and process each event once. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability for this app. For Stream, save the configuration and make sure at least one connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the account is in scope and the receiver is running. Trigger the change described above and search the logs for `attendance_overtime_duration`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check whether the previous acknowledgment succeeded. For Stream, use the current `messageId`. For HTTP, return the signed, encrypted response. Use `eventId` to avoid processing duplicates.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [Batch Query Overtime Rule Settings](/open/development/batch-retrieve-overtime-rules)
+- [Leave, Overtime, Business Trip, or Off-Site Work Status Changed](/open/development/leave-overtime-business-trip-out-of-office-status-change-events)

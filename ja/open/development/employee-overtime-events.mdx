@@ -1,0 +1,243 @@
+---
+title: "社員の残業"
+description: "勤怠 API で登録した残業時間が代休に換算されたときに、その明細を受け取る方法を説明します。"
+canonical: "https://help.dingtalk.io/ja/open/development/employee-overtime-events"
+"og:locale": "ja_JP"
+---
+
+## イベント情報
+
+| 項目 | 値 |
+| --- | --- |
+| イベント名 | 社員の残業 |
+| イベントタイプ | `attendance_overtime_duration` |
+
+## イベントの送信条件
+
+社内アプリが勤怠 API で残業を登録し、その残業時間が代休に換算されると、DingTalk がこのイベントを送信します。
+
+<Tip>
+  `key` で対象の社員の日別集計データを特定します。`modify` の場合は、通知された時間を再度加算せず、その日の合計を更新してください。重複受信の判定には `eventId` を使用します。
+</Tip>
+
+## 対応するアプリの種類
+
+| アプリの種類 | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| 社内アプリ | 対応 | 対応 | 非対応 |
+
+## イベントのサブスクリプション設定
+
+<Steps>
+  <Step title="アプリの権限を確認する">
+    [開発者プラットフォーム](https://open-dev.dingtalk.io/){target="_blank"}で対象のアプリを選択し、**開発設定 > 権限管理** を開きます。コンソールの案内に従って[必要な権限を申請](/ja/open/development/add-api-permission)します。
+  </Step>
+  <Step title="プッシュ方式を設定する">
+    **開発設定 > イベントサブスクリプション** を開きます。[Stream プッシュ](/ja/open/dingstart/configure-stream-push)の場合は、受信サービスを起動し、接続を検証してから設定を保存します。イベント一覧を表示するには、**接続済み Stream** のうち少なくとも 1 つがオンラインになっている必要があります。[HTTP プッシュ](/ja/open/dingstart/configure-http-push)の場合は、まずコールバック URL を検証します。
+  </Step>
+  <Step title="イベントを有効にしてアプリのバージョンを公開する">
+    **勤怠イベント** で **社員の残業** をオンにします。変更は自動的に保存されます。**アプリ公開 > バージョン管理とリリース** で権限とアプリの利用範囲を確認し、バージョンを公開して変更を適用します。アプリの利用範囲に含まれるテストアカウントで変更を行い、受信サービスのログを確認してください。
+  </Step>
+</Steps>
+
+## イベントのペイロード
+
+Stream では解析後のイベントの `data.dataList`、HTTP では復号後のリクエストの `dataList` から残業記録を 1 件ずつ読み取ります。社員の ID を示すフィールド名はすべて小文字の `userid` です。
+
+### 業務データのフィールド
+
+| フィールド | 型 | 例 | 説明 |
+| --- | --- | --- | --- |
+| `workHoursPerDay` | integer | `8` | 当日の労働時間（時間単位）。 |
+| `overtimeDayType` | string | `workDay` | 勤務日（`workDay`）、休日、祝日などの日の区分。 |
+| `overtimeDay` | integer | `0` | 日数に換算した残業時間。 |
+| `workDate` | long | `1767139200000` | 勤務日をミリ秒単位の Unix タイムスタンプで表した値。 |
+| `corpId` | string | `org_demo` | 組織 ID。 |
+| `action` | string | `modify` | `add` は代休への換算の新規登録、`modify` は当日の換算時間の変更を示します。 |
+| `overtimeHour` | float | `2.0` | 残業時間（時間単位）。 |
+| `vacationRate` | float | `1.5` | 代休への換算率。残業時間にこの値を掛けると、代休の時間数が求められます。 |
+| `workMinutesPerDay` | integer | `480` | 当日の労働時間（分単位）。 |
+| `userid` | string | `user_a` | 社員のユーザー ID。 |
+| `key` | string | `summary_42` | 組織、社員、日付の組み合わせを一意に識別するキー。 |
+| `timestamp` | long | `1767229200000` | 変更時刻（ミリ秒単位）。 |
+
+以下の例では架空のデータを使用しています。イベントをログに記録する前に、個人情報や業務データをマスクしてください。
+
+### プッシュ方式別のフィールドと例
+
+<Tabs>
+  <Tab title="Stream">
+    以下は、Stream クライアントが解析したイベントオブジェクトの例です。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | アプリの統一 ID。必須です。 |
+    | `eventCorpId` | String | `org_demo` | イベントが発生した組織の ID。 |
+    | `eventType` | String | `attendance_overtime_duration` | イベントタイプ。常に `attendance_overtime_duration` です。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+    | `eventBornTime` | Long | `1767229200100` | イベントの生成時刻（ミリ秒単位）。 |
+    | `data` | object | — | イベントデータ。 |
+    | `data.dataList` | array | — | 残業記録の一覧。 |
+
+    **イベントの例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_overtime_duration",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "workHoursPerDay": 8,
+            "overtimeDayType": "workDay",
+            "overtimeDay": 0,
+            "workDate": 1767139200000,
+            "corpId": "org_demo",
+            "action": "modify",
+            "overtimeHour": 2.0,
+            "vacationRate": 1.5,
+            "workMinutesPerDay": 480,
+            "userid": "user_a",
+            "key": "summary_42",
+            "timestamp": 1767229200000
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="受信した WebSocket フレームを確認する">
+      受信したフレームでは、イベントのメタデータは `headers` に格納され、タイムスタンプは文字列で表されます。業務データの各フィールドを読み取るには、`data` を JSON として解析してください。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_overtime_duration",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"workHoursPerDay\":8,\"overtimeDayType\":\"workDay\",\"overtimeDay\":0,\"workDate\":1767139200000,\"corpId\":\"org_demo\",\"action\":\"modify\",\"overtimeHour\":2.0,\"vacationRate\":1.5,\"workMinutesPerDay\":480,\"userid\":\"user_a\",\"key\":\"summary_42\",\"timestamp\":1767229200000}]}"
+      }
+      ```
+    </Accordion>
+
+    **イベントの受信と応答**
+
+    `eventId` でイベントの重複を判定します。処理が完了した時点、またはイベントを永続キューに格納した時点で `SUCCESS` を返します。処理済みのイベントが再送された場合は、データを再度書き込まずに成功応答を返します。一時的なエラーで処理に失敗した場合は、`LATER` を返して再送を要求します。
+
+    Stream SDK を使用する場合は、処理ステータスを返します。WebSocket フレームを直接処理する場合は、今回受信したフレームの `headers.messageId` をそのまま応答に含めます。
+
+    **処理に成功した場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **再送を要求する場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    HTTP POST リクエストを受信したら、署名を検証し、リクエスト本文の `encrypt` フィールドを復号して、以下のフィールドを読み取ります。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_overtime_duration` | イベントタイプ。常に `attendance_overtime_duration` です。 |
+    | `EventTime` | Long | `1767229200100` | イベントの発生時刻（ミリ秒単位）。 |
+    | `CorpId` | String | `org_demo` | 組織 ID。 |
+    | `BizId` | String | `delivery_42` | このプッシュの冪等性を確保するためのキー。業務上の意味はありません。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+    | `dataList` | array | — | 残業記録の一覧。 |
+
+    **復号後のリクエスト例**
+
+    ```json
+    {
+      "EventType": "attendance_overtime_duration",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "workHoursPerDay": 8,
+          "overtimeDayType": "workDay",
+          "overtimeDay": 0,
+          "workDate": 1767139200000,
+          "corpId": "org_demo",
+          "action": "modify",
+          "overtimeHour": 2.0,
+          "vacationRate": 1.5,
+          "workMinutesPerDay": 480,
+          "userid": "user_a",
+          "key": "summary_42",
+          "timestamp": 1767229200000
+        }
+      ]
+    }
+    ```
+
+    **イベントの受信と応答**
+
+    `eventId` で重複を判定し、各イベントを 1 回だけ処理します。処理に成功したら、小文字の文字列 `success` を暗号化し、応答に署名して次の形式の JSON を返します。以下の値はプレースホルダーです。応答ごとに新しい値を生成してください。詳細は [HTTP コールバックの概要](/ja/open/development/callback-overview)を参照してください。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## トラブルシューティング
+
+<AccordionGroup>
+  <Accordion title="イベントが一覧に表示されないのはなぜですか？">
+    組織とアプリの種類を確認し、対象のアプリでこのイベントを利用できるかどうかを確認してください。Stream の場合は、設定が保存されており、少なくとも 1 つの接続がオンラインになっていることを確認します。
+  </Accordion>
+  <Accordion title="サブスクライブしてもイベントを受信できないのはなぜですか？">
+    アプリのバージョンが公開済みで、アカウントがアプリの利用範囲に含まれ、受信サービスが稼働していることを確認してください。上記の送信条件に沿って変更を行い、受信ログで `attendance_overtime_duration` を検索します。
+  </Accordion>
+  <Accordion title="同じイベントが複数回届くのはなぜですか？">
+    前回の応答が正常に受け付けられたかどうかを確認してください。Stream では今回受信した `messageId` を使用します。HTTP では暗号化した結果に署名して返します。`eventId` を使って重複処理を防いでください。
+  </Accordion>
+</AccordionGroup>
+
+## 関連ドキュメント
+
+- [イベントサブスクリプション概要](/ja/open/development/event-subscription-overview)
+- [イベントプッシュサービスの開発](/ja/open/development/develop-stream-mode-push-server)
+- [残業ルール設定の一括照会](/ja/open/development/batch-retrieve-overtime-rules)
+- [休暇・残業・出張・外出の申請ステータスの変更](/ja/open/development/leave-overtime-business-trip-out-of-office-status-change-events)

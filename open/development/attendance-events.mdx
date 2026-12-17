@@ -1,0 +1,161 @@
+---
+title: "Employee Schedule Changed"
+description: "Track schedule edits and deletions for one or more employees and identify the affected dates."
+canonical: "https://help.dingtalk.io/open/development/attendance-events"
+"og:locale": "en_US"
+---
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Employee Schedule Changed |
+| Event type | `attendance_schedule_change` |
+
+## When DingTalk Sends This Event
+
+DingTalk notifies your app when an employee’s assigned schedule is modified or deleted. One change can affect several employees.
+
+<Tip>
+  Use this event to refresh assignments for the affected employees and date range. To track changes to the shift definition itself, subscribe to `attend_shift_change`.
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Check the event list | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **Attendance Events**, turn on **Employee Schedule Changed**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Trigger the change with an in-scope test account and check the receiver logs.
+  </Step>
+</Steps>
+
+## Event Payload
+
+For HTTP, iterate over `DataList` in the decrypted POST request. The initial `D` is uppercase. Each item describes a change that can affect multiple employees.
+
+### Business Fields
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `workDateEnd` | long | `1767312000000` | End of the affected schedule period, in milliseconds since the Unix epoch. |
+| `corpId` | string | `org_demo` | Organization ID. |
+| `userIds` | array | `["user_a","user_b"]` | List of employee IDs affected by the change. |
+| `type` | string | `modify` | `modify` for a schedule change or `delete` for a deletion. |
+| `workDateBegin` | long | `1767225600000` | Start of the affected schedule period, in milliseconds since the Unix epoch. |
+
+The examples use fictitious values. Mask personal data and business details before logging events.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    If Stream is available for your app, match `headers.eventType` against `attendance_schedule_change` and use `headers.eventId` to detect duplicates. Check the actual `data` returned by the receiver before mapping fields. The `DataList` example below applies only to HTTP.
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_schedule_change` | Event type. Always `attendance_schedule_change`. |
+    | `DataList` | array | — | List of schedule changes. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "attendance_schedule_change",
+      "DataList": [
+        {
+          "workDateEnd": 1767312000000,
+          "corpId": "org_demo",
+          "userIds": [
+            "user_a",
+            "user_b"
+          ],
+          "type": "modify",
+          "workDateBegin": 1767225600000
+        }
+      ]
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    The example has no event ID. Apply the latest schedule for each employee and date so that processing the same change twice is safe. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability for this app. For Stream, save the configuration and make sure at least one connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the account is in scope and the receiver is running. Trigger the change described above and search the logs for `attendance_schedule_change`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check the acknowledgment for the current delivery. Use `eventId` for Stream. For HTTP, refresh the affected schedules without creating duplicate entries.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [Query the Scheduling Information of a User](/open/development/query-scheduling-for-a-day)
+- [Shift Changed](/open/development/intelligent-personnel-shift-change)
