@@ -1,0 +1,210 @@
+---
+title: "Perubahan medan laporan kehadiran"
+description: "Kenal pasti lajur laporan kehadiran yang ditambah, dipadamkan atau diedit dan kemas kini pemetaan lajur anda."
+canonical: "https://help.dingtalk.io/ms/open/development/attendance-report-field-change-event"
+"og:locale": "ms_MY"
+---
+
+<Note>
+  Peristiwa ini sedang diuji sebelum pelancaran untuk DingTalk International. Semak senarai langganan peristiwa bagi aplikasi dalaman anda di Platform Pembangun untuk mengetahui sama ada peristiwa ini tersedia.
+</Note>
+
+## Maklumat peristiwa
+
+| Atribut | Nilai |
+| --- | --- |
+| Nama peristiwa | Perubahan medan laporan kehadiran |
+| Jenis peristiwa | `attendance_report_column_change` |
+
+## Bila DingTalk menghantar peristiwa ini
+
+Apabila lajur laporan kehadiran ditambah, dipadamkan atau dikemas kini, DingTalk menghantar ID lajur dan tindakan yang diambil.
+
+<Tip>
+  Gunakan `columnId` untuk memadankan lajur. Selepas lajur ditambah atau dikemas kini, semak takrif lajur untuk mendapatkan nama dan tetapan terkini.
+</Tip>
+
+## Jenis aplikasi yang disokong
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi dalaman | Disokong | Disokong | Tidak disokong |
+
+## Langgan peristiwa
+
+<Steps>
+  <Step title="Semak kebenaran aplikasi">
+    Pilih aplikasi anda di [Platform Pembangun](https://open-dev.dingtalk.io/){target="_blank"} dan buka **Konfigurasi pembangunan > Urus kebenaran**. [Mohon kebenaran](/ms/open/development/add-api-permission) yang diperlukan mengikut arahan pada konsol.
+  </Step>
+  <Step title="Konfigurasikan penghantaran">
+    Pergi ke **Konfigurasi pembangunan > Langganan peristiwa**. Untuk [penghantaran melalui Stream](/ms/open/dingstart/configure-stream-push), mulakan perkhidmatan penerima, sahkan sambungan dan simpan tetapan. Senarai peristiwa hanya dipaparkan jika sekurang-kurangnya satu sambungan dalam **Stream yang disambungkan** berada dalam talian. Untuk [penghantaran melalui HTTP](/ms/open/dingstart/configure-http-push), sahkan URL callback anda terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan terbitkan versi aplikasi">
+    Dalam **Peristiwa kehadiran**, aktifkan **Perubahan medan laporan kehadiran**. Tetapan suis disimpan secara automatik. Pergi ke **Penerbitan aplikasi > Pengurusan dan penerbitan versi**, semak kebenaran dan skop pengguna, kemudian terbitkan versi tersebut supaya perubahan berkuat kuasa. Gunakan akaun ujian dalam skop pengguna untuk mencetuskan perubahan dan semak log penerima.
+  </Step>
+</Steps>
+
+## Kandungan peristiwa
+
+Untuk Stream, baca medan ini dalam objek `data` yang telah dihuraikan. Untuk HTTP, baca medan ini pada aras teratas permintaan yang telah dinyahsulit. Nama medan membezakan huruf besar dan huruf kecil.
+
+### Medan perniagaan
+
+| Medan | Jenis | Contoh | Penerangan |
+| --- | --- | --- | --- |
+| `corpId` | string | `org_demo` | ID organisasi. |
+| `columnId` | number | `42` | ID lajur laporan yang berubah. |
+| `type` | string | `UPDATE` | `ADD` menambah lajur, `DELETE` memadamkan lajur dan `UPDATE` mengubah takrifnya. |
+
+Contoh berikut menggunakan data rekaan. Sembunyikan data peribadi dan butiran perniagaan sebelum merekodkan peristiwa dalam log.
+
+### Medan dan contoh mengikut kaedah penghantaran
+
+<Tabs>
+  <Tab title="Stream">
+    Contoh berikut menunjukkan peristiwa selepas dihuraikan oleh klien Stream.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi bersepadu. Wajib diisi. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi yang berkaitan dengan peristiwa ini. |
+    | `eventType` | String | `attendance_report_column_change` | Jenis peristiwa. Nilainya sentiasa `attendance_report_column_change`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+    | `eventBornTime` | Long | `1767229200100` | Masa peristiwa dijana dalam milisaat. |
+    | `data` | object | — | Data peristiwa. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_report_column_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "corpId": "org_demo",
+        "columnId": 42,
+        "type": "UPDATE"
+      }
+    }
+    ```
+
+    <Accordion title="Lihat bingkai WebSocket mentah">
+      Bingkai asal menyimpan metadata peristiwa dalam `headers`. Cap masa ialah rentetan. Huraikan `data` sebagai JSON untuk membaca medan perniagaan.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_report_column_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"corpId\":\"org_demo\",\"columnId\":42,\"type\":\"UPDATE\"}"
+      }
+      ```
+    </Accordion>
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengenal pasti peristiwa pendua. Kembalikan `SUCCESS` selepas memproses peristiwa atau menyimpannya dalam baris gilir yang disimpan secara kekal. Sahkan penerimaan peristiwa pendua tanpa menulis data sekali lagi. Jika pemprosesan gagal buat sementara waktu, kembalikan `LATER` untuk meminta penghantaran semula.
+
+    Jika anda menggunakan SDK Stream, kembalikan status pemprosesan. Jika anda mengendalikan bingkai WebSocket secara langsung, sertakan semula nilai `headers.messageId` bagi penghantaran semasa dalam respons tanpa mengubahnya.
+
+    **Pemprosesan berjaya**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Cuba lagi kemudian**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Apabila menerima permintaan HTTP POST, sahkan tandatangannya dan nyahsulit medan `encrypt` dalam badan permintaan untuk membaca medan berikut.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_report_column_change` | Jenis peristiwa. Nilainya sentiasa `attendance_report_column_change`. |
+    | `EventTime` | Long | `1767229200100` | Masa peristiwa berlaku dalam milisaat. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi bagi penghantaran ini. Kunci ini tidak mewakili sebarang data perniagaan. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+
+    **Contoh permintaan yang telah dinyahsulit**
+
+    ```json
+    {
+      "EventType": "attendance_report_column_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "corpId": "org_demo",
+      "columnId": 42,
+      "type": "UPDATE"
+    }
+    ```
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengesan pendua dan pastikan setiap peristiwa diproses sekali sahaja. Selepas peristiwa berjaya diproses, sulitkan rentetan huruf kecil `success`, tandatangani respons dan kembalikan JSON berikut. Jana nilai baharu untuk setiap respons. Contoh ini menggunakan nilai pemegang tempat. Lihat [Gambaran keseluruhan Callback HTTP](/ms/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Penyelesaian masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tiada dalam senarai?">
+    Semak organisasi, jenis aplikasi dan sama ada peristiwa ini tersedia untuk aplikasi anda. Untuk Stream, simpan konfigurasi dan pastikan sekurang-kurangnya satu sambungan berada dalam talian.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi telah diterbitkan, akaun termasuk dalam skop pengguna dan perkhidmatan penerima sedang berjalan. Cetuskan perubahan yang diterangkan di atas dan cari `attendance_report_column_change` dalam log.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa yang sama berulang kali?">
+    Semak sama ada pengesahan penerimaan sebelumnya berjaya. Untuk Stream, gunakan `messageId` semasa. Untuk HTTP, kembalikan respons yang telah ditandatangani dan disulitkan. Gunakan `eventId` untuk mengelakkan pemprosesan berulang.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi berkaitan
+
+- [Gambaran keseluruhan langganan peristiwa](/ms/open/development/event-subscription-overview)
+- [Membangunkan Perkhidmatan Push Peristiwa](/ms/open/development/develop-stream-mode-push-server)
+- [Dapatkan definisi lajur laporan kehadiran](/ms/open/development/queries-the-enterprise-attendance-report-column)
+- [Kemas kini ringkasan kehadiran harian](/ms/open/development/attendance-day-statistics-change-event)

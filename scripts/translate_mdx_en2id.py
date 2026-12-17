@@ -484,7 +484,7 @@ async def main_async(args: argparse.Namespace) -> int:
         f"concurrency={args.concurrency} model={model} glossary_en2id={len(glossary)}"
     )
     if args.dry_run:
-        print("[info] dry-run：只统计命中术语，不调 LLM、不写文件")
+        print("[info] dry-run：只统计命中术语，不调 LLM、只写预检报告")
 
     started = time.time()
     coros = [
@@ -511,10 +511,13 @@ async def main_async(args: argparse.Namespace) -> int:
         suffix += "_" + re.sub(r"[^a-zA-Z0-9]+", "-", args.only)
     if args.bucket_id is not None and args.bucket_count:
         suffix += f"_bucket{args.bucket_id}of{args.bucket_count}"
-    write_report(results, OUTPUT_DIR / "id", started, ended, suffix)
+    out_dir = OUTPUT_DIR / "id"
+    if args.dry_run:
+        out_dir = out_dir / "dry-run"
+    write_report(results, out_dir, started, ended, suffix)
 
     failed = [r for r in results if r.status == "failed"]
-    print(f"\n[done] report: {OUTPUT_DIR / 'id' / f'report{suffix}.md'}")
+    print(f"\n[done] report: {out_dir / f'report{suffix}.md'}")
     return 1 if failed else 0
 
 

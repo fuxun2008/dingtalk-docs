@@ -1,0 +1,252 @@
+---
+title: "Instans kelulusan dimulakan atau diselesaikan"
+description: "Jejaki instans kelulusan dari saat permohonan dihantar sehingga selesai, ditarik balik atau dipadamkan. Tapis notifikasi mengikut templat."
+canonical: "https://help.dingtalk.io/ms/open/development/event-bpms-instance-change"
+"og:locale": "ms_MY"
+---
+
+<Note>
+  Peristiwa ini sedang diuji sebelum pelancaran untuk DingTalk International. Semak senarai langganan peristiwa bagi aplikasi dalaman anda di Platform Pembangun untuk mengetahui sama ada peristiwa ini tersedia.
+</Note>
+
+## Maklumat peristiwa
+
+| Atribut | Nilai |
+| --- | --- |
+| Nama peristiwa | Instans kelulusan dimulakan atau diselesaikan |
+| Jenis peristiwa | `bpms_instance_change` |
+
+## Bila DingTalk menghantar peristiwa ini
+
+DingTalk menghantar peristiwa ini apabila instans kelulusan bermula, selesai, ditamatkan oleh pemohon atau dipadamkan. Gunakan `processInstanceId` untuk mengaitkan perubahan pada permohonan yang sama.
+
+<Tip>
+  Bagi `finish`, semak `result` untuk mengetahui sama ada permohonan diluluskan atau ditolak. Peristiwa `terminate` bermakna pemohon telah menarik balik permohonan. Peristiwa ini tidak menyertakan `result`.
+</Tip>
+
+## Jenis aplikasi yang disokong
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi dalaman | Disokong | Disokong | Tidak disokong |
+
+## Langgan peristiwa
+
+<Steps>
+  <Step title="Semak kebenaran aplikasi">
+    Pilih aplikasi anda di [Platform Pembangun](https://open-dev.dingtalk.io/){target="_blank"} dan buka **Konfigurasi pembangunan > Urus kebenaran**. [Mohon kebenaran](/ms/open/development/add-api-permission) yang diperlukan mengikut arahan pada konsol.
+  </Step>
+  <Step title="Konfigurasikan penghantaran">
+    Pergi ke **Konfigurasi pembangunan > Langganan peristiwa**. Untuk [penghantaran melalui Stream](/ms/open/dingstart/configure-stream-push), mulakan perkhidmatan penerima, sahkan sambungan dan simpan tetapan. Senarai peristiwa hanya dipaparkan jika sekurang-kurangnya satu sambungan dalam **Stream yang disambungkan** berada dalam talian. Untuk [penghantaran melalui HTTP](/ms/open/dingstart/configure-http-push), sahkan URL callback anda terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan terbitkan versi aplikasi">
+    Dalam **Peristiwa Kelulusan OA**, aktifkan **Instans kelulusan dimulakan atau diselesaikan**. Tetapan suis disimpan secara automatik. Pergi ke **Penerbitan aplikasi > Pengurusan dan penerbitan versi**, semak kebenaran dan skop pengguna, kemudian terbitkan versi tersebut supaya perubahan berkuat kuasa. Gunakan akaun ujian dalam skop pengguna untuk mencetuskan perubahan dan semak log penerima.
+  </Step>
+</Steps>
+
+### Tapis mengikut templat kelulusan
+
+Jika tetapan langganan tersedia, gunakan peraturan pertama untuk menapis mengikut kategori perniagaan dan templat atau peraturan kedua untuk menapis mengikut templat sahaja. Gantikan `bizCategoryId` dan `processCode` dengan nilai anda sendiri. Untuk `type`, pilih `start`, `finish` atau `terminate`.
+
+```text
+/v1.0/event/bpms_instance_change/bizCategoryId/{bizCategoryId}/processCode/{processCode}/type/{type}
+/v1.0/event/bpms_instance_change/processCode/{processCode}/type/{type}
+```
+
+Sebagai contoh, langgan peristiwa bagi permohonan baharu yang menggunakan templat contoh `PROC-DEMO`. Untuk mengehadkan langganan kepada kategori tertentu, gunakan ID kategori organisasi anda, seperti `attendance.supply` bagi permohonan daftar masuk susulan. Lihat senarai kategori dalam [Gambaran keseluruhan Kelulusan OA](/ms/open/development/workflow-overview#bizcategoryid).
+
+```text
+/v1.0/event/bpms_instance_change/processCode/PROC-DEMO/type/start
+```
+
+## Kandungan peristiwa
+
+Untuk Stream, baca medan ini dalam objek `data` yang telah dihuraikan. Untuk HTTP, baca medan ini pada aras teratas permintaan yang telah dinyahsulit. Nama medan membezakan huruf besar dan huruf kecil.
+
+### Medan perniagaan
+
+| Medan | Jenis | Contoh | Penerangan |
+| --- | --- | --- | --- |
+| `processInstanceId` | string | `inst_42` | ID instans kelulusan. |
+| `finishTime` | long | `1767229200000` | Masa instans kelulusan tamat dalam milisaat. |
+| `createTime` | long | `1767225600000` | Masa instans kelulusan dicipta dalam milisaat. |
+| `processCode` | string | `PROC-DEMO` | Kod unik templat kelulusan. |
+| `bizCategoryId` | string | `attendance.supply` | ID kategori perniagaan bagi templat kelulusan. |
+| `businessId` | string | `req_42` | Pengecam perniagaan bagi instans aliran kerja. |
+| `type` | string | `finish` | `start` apabila permohonan dihantar, `finish` apabila diluluskan atau ditolak, `terminate` apabila ditarik balik oleh pemohon dan `delete` apabila dipadamkan. |
+| `title` | string | `Permohonan daftar masuk susulan` | Tajuk instans kelulusan. |
+| `businessType` | string | `biz_demo` | Jenis perniagaan yang dikaitkan dengan instans ini. |
+| `url` | string | `https://example.com/approval/inst_42` | Pautan ke instans kelulusan dalam DingTalk. |
+| `staffId` | string | `user_a` | ID pengguna pekerja yang menghantar permohonan. |
+| `result` | string | `agree` | `agree` jika diluluskan atau `refuse` jika ditolak. Medan ini tidak disertakan bagi `terminate`. Wajib disertakan dalam HTTP apabila keputusan dikembalikan. |
+
+Contoh berikut menggunakan data rekaan. Sembunyikan data peribadi dan butiran perniagaan sebelum merekodkan peristiwa dalam log.
+
+### Medan dan contoh mengikut kaedah penghantaran
+
+<Tabs>
+  <Tab title="Stream">
+    Contoh berikut menunjukkan peristiwa selepas dihuraikan oleh klien Stream.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi bersepadu. Wajib diisi. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi yang berkaitan dengan peristiwa ini. |
+    | `eventType` | String | `bpms_instance_change` | Jenis peristiwa. Nilainya sentiasa `bpms_instance_change`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+    | `eventBornTime` | Long | `1767229200100` | Masa peristiwa dijana dalam milisaat. |
+    | `data` | object | — | Data peristiwa. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "bpms_instance_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "processInstanceId": "inst_42",
+        "finishTime": 1767229200000,
+        "createTime": 1767225600000,
+        "processCode": "PROC-DEMO",
+        "bizCategoryId": "attendance.supply",
+        "businessId": "req_42",
+        "type": "finish",
+        "title": "Permohonan daftar masuk susulan",
+        "businessType": "biz_demo",
+        "url": "https://example.com/approval/inst_42",
+        "staffId": "user_a",
+        "result": "agree"
+      }
+    }
+    ```
+
+    <Accordion title="Lihat bingkai WebSocket mentah">
+      Bingkai asal menyimpan metadata peristiwa dalam `headers`. Cap masa ialah rentetan. Huraikan `data` sebagai JSON untuk membaca medan perniagaan.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "bpms_instance_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"processInstanceId\":\"inst_42\",\"finishTime\":1767229200000,\"createTime\":1767225600000,\"processCode\":\"PROC-DEMO\",\"bizCategoryId\":\"attendance.supply\",\"businessId\":\"req_42\",\"type\":\"finish\",\"title\":\"Permohonan daftar masuk susulan\",\"businessType\":\"biz_demo\",\"url\":\"https://example.com/approval/inst_42\",\"staffId\":\"user_a\",\"result\":\"agree\"}"
+      }
+      ```
+    </Accordion>
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengenal pasti peristiwa pendua. Kembalikan `SUCCESS` selepas memproses peristiwa atau menyimpannya dalam baris gilir yang disimpan secara kekal. Sahkan penerimaan peristiwa pendua tanpa menulis data sekali lagi. Jika pemprosesan gagal buat sementara waktu, kembalikan `LATER` untuk meminta penghantaran semula.
+
+    Jika anda menggunakan SDK Stream, kembalikan status pemprosesan. Jika anda mengendalikan bingkai WebSocket secara langsung, sertakan semula nilai `headers.messageId` bagi penghantaran semasa dalam respons tanpa mengubahnya.
+
+    **Pemprosesan berjaya**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Cuba lagi kemudian**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Apabila menerima permintaan HTTP POST, sahkan tandatangannya dan nyahsulit medan `encrypt` dalam badan permintaan untuk membaca medan berikut.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `bpms_instance_change` | Jenis peristiwa. Nilainya sentiasa `bpms_instance_change`. |
+    | `EventTime` | Long | `1767229200100` | Masa peristiwa berlaku dalam milisaat. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi bagi penghantaran ini. Kunci ini tidak mewakili sebarang data perniagaan. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+
+    **Contoh permintaan yang telah dinyahsulit**
+
+    ```json
+    {
+      "EventType": "bpms_instance_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "processInstanceId": "inst_42",
+      "finishTime": 1767229200000,
+      "createTime": 1767225600000,
+      "processCode": "PROC-DEMO",
+      "bizCategoryId": "attendance.supply",
+      "businessId": "req_42",
+      "type": "finish",
+      "title": "Permohonan daftar masuk susulan",
+      "businessType": "biz_demo",
+      "url": "https://example.com/approval/inst_42",
+      "staffId": "user_a",
+      "result": "agree"
+    }
+    ```
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengesan pendua dan pastikan setiap peristiwa diproses sekali sahaja. Selepas peristiwa berjaya diproses, sulitkan rentetan huruf kecil `success`, tandatangani respons dan kembalikan JSON berikut. Jana nilai baharu untuk setiap respons. Contoh ini menggunakan nilai pemegang tempat. Lihat [Gambaran keseluruhan Callback HTTP](/ms/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Penyelesaian masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tiada dalam senarai?">
+    Semak organisasi, jenis aplikasi dan sama ada peristiwa ini tersedia untuk aplikasi anda. Untuk Stream, simpan konfigurasi dan pastikan sekurang-kurangnya satu sambungan berada dalam talian.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi telah diterbitkan, akaun termasuk dalam skop pengguna dan perkhidmatan penerima sedang berjalan. Cetuskan perubahan yang diterangkan di atas dan cari `bpms_instance_change` dalam log.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa yang sama berulang kali?">
+    Semak sama ada pengesahan penerimaan sebelumnya berjaya. Untuk Stream, gunakan `messageId` semasa. Untuk HTTP, kembalikan respons yang telah ditandatangani dan disulitkan. Gunakan `eventId` untuk mengelakkan pemprosesan berulang.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi berkaitan
+
+- [Gambaran keseluruhan langganan peristiwa](/ms/open/development/event-subscription-overview)
+- [Membangunkan Perkhidmatan Push Peristiwa](/ms/open/development/develop-stream-mode-push-server)
+- [Dapatkan butiran satu instans kelulusan](/ms/open/development/obtains-the-details-of-a-single-approval-instance-pop)
+- [Tugas kelulusan dimulakan, diselesaikan atau dipindahkan](/ms/open/development/event-bpms-task-change)

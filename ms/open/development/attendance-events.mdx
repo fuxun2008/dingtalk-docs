@@ -1,0 +1,165 @@
+---
+title: "Perubahan jadual pekerja"
+description: "Jejaki perubahan dan pemadaman jadual seorang atau beberapa orang pekerja serta kenal pasti tarikh yang terjejas."
+canonical: "https://help.dingtalk.io/ms/open/development/attendance-events"
+"og:locale": "ms_MY"
+---
+
+<Note>
+  Peristiwa ini sedang diuji sebelum pelancaran untuk DingTalk International. Semak senarai langganan peristiwa bagi aplikasi dalaman anda di Platform Pembangun untuk mengetahui sama ada peristiwa ini tersedia.
+</Note>
+
+## Maklumat peristiwa
+
+| Atribut | Nilai |
+| --- | --- |
+| Nama peristiwa | Perubahan jadual pekerja |
+| Jenis peristiwa | `attendance_schedule_change` |
+
+## Bila DingTalk menghantar peristiwa ini
+
+DingTalk memaklumkan aplikasi anda apabila jadual yang ditetapkan untuk pekerja diubah atau dipadamkan. Satu perubahan boleh melibatkan beberapa orang pekerja.
+
+<Tip>
+  Kemas kini jadual syif pekerja yang terlibat bagi julat tarikh yang terjejas. Untuk menjejaki perubahan pada tetapan syif itu sendiri, langgan `attend_shift_change`.
+</Tip>
+
+## Jenis aplikasi yang disokong
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi dalaman | Semak senarai peristiwa | Disokong | Tidak disokong |
+
+## Langgan peristiwa
+
+<Steps>
+  <Step title="Semak kebenaran aplikasi">
+    Pilih aplikasi anda di [Platform Pembangun](https://open-dev.dingtalk.io/){target="_blank"} dan buka **Konfigurasi pembangunan > Urus kebenaran**. [Mohon kebenaran](/ms/open/development/add-api-permission) yang diperlukan mengikut arahan pada konsol.
+  </Step>
+  <Step title="Konfigurasikan penghantaran">
+    Pergi ke **Konfigurasi pembangunan > Langganan peristiwa**. Untuk [penghantaran melalui Stream](/ms/open/dingstart/configure-stream-push), mulakan perkhidmatan penerima, sahkan sambungan dan simpan tetapan. Senarai peristiwa hanya dipaparkan jika sekurang-kurangnya satu sambungan dalam **Stream yang disambungkan** berada dalam talian. Untuk [penghantaran melalui HTTP](/ms/open/dingstart/configure-http-push), sahkan URL callback anda terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan terbitkan versi aplikasi">
+    Dalam **Peristiwa kehadiran**, aktifkan **Perubahan jadual pekerja**. Tetapan suis disimpan secara automatik. Pergi ke **Penerbitan aplikasi > Pengurusan dan penerbitan versi**, semak kebenaran dan skop pengguna, kemudian terbitkan versi tersebut supaya perubahan berkuat kuasa. Gunakan akaun ujian dalam skop pengguna untuk mencetuskan perubahan dan semak log penerima.
+  </Step>
+</Steps>
+
+## Kandungan peristiwa
+
+Untuk HTTP, proses setiap item dalam `DataList` selepas menyahsulit permintaan POST. Huruf pertama `D` ialah huruf besar. Setiap item menerangkan perubahan yang boleh melibatkan beberapa orang pekerja.
+
+### Medan perniagaan
+
+| Medan | Jenis | Contoh | Penerangan |
+| --- | --- | --- | --- |
+| `workDateEnd` | long | `1767312000000` | Cap masa Unix bagi akhir tempoh jadual yang terjejas, dalam milisaat. |
+| `corpId` | string | `org_demo` | ID organisasi. |
+| `userIds` | array | `["user_a","user_b"]` | Senarai ID pekerja yang terlibat dalam perubahan ini. |
+| `type` | string | `modify` | `modify` jika jadual diubah atau `delete` jika jadual dipadamkan. |
+| `workDateBegin` | long | `1767225600000` | Cap masa Unix bagi permulaan tempoh jadual yang terjejas, dalam milisaat. |
+
+Contoh berikut menggunakan data rekaan. Sembunyikan data peribadi dan butiran perniagaan sebelum merekodkan peristiwa dalam log.
+
+### Medan dan contoh mengikut kaedah penghantaran
+
+<Tabs>
+  <Tab title="Stream">
+    Jika Stream tersedia untuk aplikasi anda, padankan `headers.eventType` dengan `attendance_schedule_change` dan gunakan `headers.eventId` untuk mengesan pendua. Semak kandungan sebenar `data` yang dikembalikan oleh penerima sebelum memetakan medan. Contoh `DataList` di bawah hanya terpakai untuk HTTP.
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengenal pasti peristiwa pendua. Kembalikan `SUCCESS` selepas memproses peristiwa atau menyimpannya dalam baris gilir yang disimpan secara kekal. Sahkan penerimaan peristiwa pendua tanpa menulis data sekali lagi. Jika pemprosesan gagal buat sementara waktu, kembalikan `LATER` untuk meminta penghantaran semula.
+
+    Jika anda menggunakan SDK Stream, kembalikan status pemprosesan. Jika anda mengendalikan bingkai WebSocket secara langsung, sertakan semula nilai `headers.messageId` bagi penghantaran semasa dalam respons tanpa mengubahnya.
+
+    **Pemprosesan berjaya**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Cuba lagi kemudian**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Apabila menerima permintaan HTTP POST, sahkan tandatangannya dan nyahsulit medan `encrypt` dalam badan permintaan untuk membaca medan berikut.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_schedule_change` | Jenis peristiwa. Nilainya sentiasa `attendance_schedule_change`. |
+    | `DataList` | array | — | Senarai perubahan jadual. |
+
+    **Contoh permintaan yang telah dinyahsulit**
+
+    ```json
+    {
+      "EventType": "attendance_schedule_change",
+      "DataList": [
+        {
+          "workDateEnd": 1767312000000,
+          "corpId": "org_demo",
+          "userIds": [
+            "user_a",
+            "user_b"
+          ],
+          "type": "modify",
+          "workDateBegin": 1767225600000
+        }
+      ]
+    }
+    ```
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Contoh ini tidak menyertakan ID peristiwa. Gunakan jadual terkini bagi setiap pekerja dan tarikh supaya pemprosesan perubahan yang sama sebanyak dua kali tidak menghasilkan rekod pendua. Selepas peristiwa berjaya diproses, sulitkan rentetan huruf kecil `success`, tandatangani respons dan kembalikan JSON berikut. Jana nilai baharu untuk setiap respons. Contoh ini menggunakan nilai pemegang tempat. Lihat [Gambaran keseluruhan Callback HTTP](/ms/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Penyelesaian masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tiada dalam senarai?">
+    Semak organisasi, jenis aplikasi dan sama ada peristiwa ini tersedia untuk aplikasi anda. Untuk Stream, simpan konfigurasi dan pastikan sekurang-kurangnya satu sambungan berada dalam talian.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi telah diterbitkan, akaun termasuk dalam skop pengguna dan perkhidmatan penerima sedang berjalan. Cetuskan perubahan yang diterangkan di atas dan cari `attendance_schedule_change` dalam log.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa yang sama berulang kali?">
+    Semak pengesahan penerimaan bagi penghantaran semasa. Untuk Stream, gunakan `eventId`. Untuk HTTP, kemas kini jadual yang terjejas tanpa mencipta rekod pendua.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi berkaitan
+
+- [Gambaran keseluruhan langganan peristiwa](/ms/open/development/event-subscription-overview)
+- [Membangunkan Perkhidmatan Push Peristiwa](/ms/open/development/develop-stream-mode-push-server)
+- [Tanya maklumat penjadualan syif pengguna](/ms/open/development/query-scheduling-for-a-day)
+- [Perubahan syif](/ms/open/development/intelligent-personnel-shift-change)

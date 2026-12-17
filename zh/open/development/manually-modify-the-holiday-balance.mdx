@@ -1,0 +1,212 @@
+---
+title: "手动修改假期余额"
+description: "接收管理员手动修改假期余额的通知，识别操作人、员工、假期类型及操作方式。"
+canonical: "https://help.dingtalk.io/zh/open/development/manually-modify-the-holiday-balance"
+"og:locale": "zh_CN"
+---
+
+<Note>
+  该事件正在国际版预发环境验证。请在开发者平台中确认目标企业自建应用的事件订阅列表是否包含此事件。
+</Note>
+
+## 事件信息
+
+| 名称 | 值 |
+| --- | --- |
+| 事件名称 | 手动修改假期余额 |
+| 事件标识 | `leave_quota_update` |
+| BizType | `353` |
+
+## 功能描述
+
+管理员手动添加、删除或更新员工的假期余额时，钉钉推送此事件。
+
+<Tip>
+  通知中不含最新余额。[查询假期余额](/zh/open/development/query-holiday-balance)时，将 `leaveCode` 传给 `leave_code`，把 `userId` 加入 `userids`，并设置分页参数 `offset` 和 `size`。`op_userid` 需填写有 OA 审批应用权限的管理员 ID。若要使用事件中的 `opUserId`，请先确认该管理员具备相应权限。
+</Tip>
+
+## 支持应用类型
+
+| 应用类型 | Stream 模式推送 | HTTP 推送 | SyncHTTP/RDS 推送 |
+| --- | --- | --- | --- |
+| 企业内部应用 | 支持 | 支持 | 不支持 |
+
+## 订阅事件
+
+<Steps>
+  <Step title="检查应用权限">
+    在[开发者平台](https://open-dev.dingtalk.io/){target="_blank"}中选择目标应用，进入 **开发配置 > 权限管理**。按控制台提示[申请所需权限](/zh/open/development/add-api-permission)。
+  </Step>
+  <Step title="配置推送方式">
+    进入 **开发配置 > 事件订阅**。选择 [Stream 模式推送](/zh/open/dingstart/configure-stream-push)时，先启动接收服务，验证连接通道并保存。在 **已连接 Stream** 中确认至少有一条连接在线，事件列表才会显示。选择 [HTTP 推送](/zh/open/dingstart/configure-http-push)时，先完成回调地址验证。
+  </Step>
+  <Step title="开启订阅并发布版本">
+    在 **考勤事件** 下开启 **手动修改假期余额**。开关变更会自动保存。前往 **应用发布 > 版本管理与发布**，核对权限和应用可用范围，发布应用版本后变更才会生效。使用应用可用范围内的测试账号触发变更，检查接收日志。
+  </Step>
+</Steps>
+
+## 事件体描述
+
+在 Stream 客户端解析后的 `data` 对象中读取以下字段。对于 HTTP 推送，从解密后的请求体顶层读取这些字段。字段名区分大小写。
+
+### 业务字段
+
+| 字段 | 类型 | 示例值 | 说明 |
+| --- | --- | --- | --- |
+| `leaveCode` | string | `leave_a` | 假期类型的唯一标识。HTTP 解密后必填。 |
+| `opUserId` | string | `admin_a` | 执行调整的管理员用户 ID。HTTP 解密后必填。 |
+| `userId` | string | `user_a` | 员工的用户 ID。HTTP 解密后必填。 |
+| `updateType` | string | `update` | `add` 表示添加，`delete` 表示删除，`update` 表示更新。示例中也有大写的 `ADD`，请核对实际推送值的大小写。HTTP 解密后必填。 |
+
+示例使用虚构数据。记录日志前，请对个人信息和业务数据脱敏。
+
+### 推送字段和示例
+
+<Tabs>
+  <Tab title="Stream 模式推送">
+    以下示例为 Stream 客户端解析后的事件对象。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | 统一应用 ID，必填。 |
+    | `eventCorpId` | String | `org_demo` | 事件所属组织的 ID。 |
+    | `eventType` | String | `leave_quota_update` | 事件类型，固定为 `leave_quota_update`。 |
+    | `eventId` | String | `evt_42` | 事件唯一 ID，用于去重。 |
+    | `eventBornTime` | Long | `1767229200100` | 事件生成时间，单位为毫秒。 |
+    | `data` | object | — | 事件业务数据。 |
+
+    **事件体示例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "leave_quota_update",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "leaveCode": "leave_a",
+        "opUserId": "admin_a",
+        "userId": "user_a",
+        "updateType": "update"
+      }
+    }
+    ```
+
+    <Accordion title="查看原始 WebSocket 接收帧">
+      原始帧的事件信息位于 `headers`，时间戳为字符串。将 `data` 解析为 JSON 后即可读取业务字段。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "leave_quota_update",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"leaveCode\":\"leave_a\",\"opUserId\":\"admin_a\",\"userId\":\"user_a\",\"updateType\":\"update\"}"
+      }
+      ```
+    </Accordion>
+
+    **接收与应答**
+
+    用 `eventId` 去重。处理完成或可靠入队后返回 `SUCCESS`。重复事件也应答成功，避免重复写入。临时处理失败时返回 `LATER`，请求稍后重试。
+
+    使用 Stream SDK 时，返回相应的处理状态即可。自行处理 WebSocket 帧时，应答必须原样返回本次推送的 `headers.messageId`。
+
+    **处理成功**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **稍后重试**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP 推送">
+    收到 HTTP POST 请求后，先验证签名并解密请求体中的 `encrypt`，再读取以下字段。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `leave_quota_update` | 事件类型，固定为 `leave_quota_update`。 |
+    | `EventTime` | Long | `1767229200100` | 事件发生时间，单位为毫秒。 |
+    | `CorpId` | String | `org_demo` | 组织 ID。 |
+    | `BizId` | String | `delivery_42` | 用于幂等处理的推送标识，无业务含义。 |
+
+    **解密后的事件体示例**
+
+    ```json
+    {
+      "EventType": "leave_quota_update",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "leaveCode": "leave_a",
+      "opUserId": "admin_a",
+      "userId": "user_a",
+      "updateType": "update"
+    }
+    ```
+
+    **接收与应答**
+
+    按 `BizId` 去重并处理记录。成功后，加密小写字符串 `success`，计算响应签名并返回以下 JSON。字段值均为占位符，每次应答都需动态生成。具体方法见 [HTTP 回调概述](/zh/open/development/callback-overview)。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="找不到该事件，如何排查？">
+    核对组织、应用类型和当前应用的事件开放范围。使用 Stream 时，请确认已保存配置，且至少有一条连接在线。
+  </Accordion>
+  <Accordion title="订阅后未收到通知，如何排查？">
+    确认应用版本已发布、账号在可用范围内，且接收服务运行正常。按上文的触发条件测试，并在接收日志中搜索 `leave_quota_update`。
+  </Accordion>
+  <Accordion title="为什么收到重复推送？">
+    检查本次推送的应答是否成功。Stream 按 `eventId` 去重，HTTP 按 `BizId` 去重。
+  </Accordion>
+</AccordionGroup>
+
+## 相关文档
+
+- [事件订阅概述](/zh/open/development/event-subscription-overview)
+- [开发事件推送服务](/zh/open/development/develop-stream-mode-push-server)
+- [查询假期余额](/zh/open/development/query-holiday-balance)
+- [假期规则变更事件](/zh/open/development/vacation-rule-change-event)

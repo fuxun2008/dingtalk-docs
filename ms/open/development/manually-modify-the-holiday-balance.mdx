@@ -1,0 +1,212 @@
+---
+title: "Pelarasan baki cuti secara manual"
+description: "Kenal pasti pekerja, pentadbir dan jenis cuti yang terlibat dalam pelarasan baki cuti secara manual."
+canonical: "https://help.dingtalk.io/ms/open/development/manually-modify-the-holiday-balance"
+"og:locale": "ms_MY"
+---
+
+<Note>
+  Peristiwa ini sedang diuji sebelum pelancaran untuk DingTalk International. Semak senarai langganan peristiwa bagi aplikasi dalaman anda di Platform Pembangun untuk mengetahui sama ada peristiwa ini tersedia.
+</Note>
+
+## Maklumat peristiwa
+
+| Atribut | Nilai |
+| --- | --- |
+| Nama peristiwa | Pelarasan baki cuti secara manual |
+| Jenis peristiwa | `leave_quota_update` |
+| BizType | `353` |
+
+## Bila DingTalk menghantar peristiwa ini
+
+DingTalk menghantar peristiwa ini apabila pentadbir menambah, memadamkan atau mengemas kini baki cuti pekerja secara manual.
+
+<Tip>
+  Peristiwa ini tidak menyertakan baki baharu. Untuk [menyemak baki cuti](/ms/open/development/query-holiday-balance), tetapkan `leave_code` kepada nilai `leaveCode`, sertakan `userId` dalam `userids` dan tetapkan `offset` serta `size` untuk penomboran halaman. Gunakan ID pentadbir yang mempunyai kebenaran aplikasi Kelulusan OA untuk `op_userid`. Semak kebenaran tersebut sebelum menggunakan `opUserId` daripada peristiwa ini.
+</Tip>
+
+## Jenis aplikasi yang disokong
+
+| Jenis aplikasi | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Aplikasi dalaman | Disokong | Disokong | Tidak disokong |
+
+## Langgan peristiwa
+
+<Steps>
+  <Step title="Semak kebenaran aplikasi">
+    Pilih aplikasi anda di [Platform Pembangun](https://open-dev.dingtalk.io/){target="_blank"} dan buka **Konfigurasi pembangunan > Urus kebenaran**. [Mohon kebenaran](/ms/open/development/add-api-permission) yang diperlukan mengikut arahan pada konsol.
+  </Step>
+  <Step title="Konfigurasikan penghantaran">
+    Pergi ke **Konfigurasi pembangunan > Langganan peristiwa**. Untuk [penghantaran melalui Stream](/ms/open/dingstart/configure-stream-push), mulakan perkhidmatan penerima, sahkan sambungan dan simpan tetapan. Senarai peristiwa hanya dipaparkan jika sekurang-kurangnya satu sambungan dalam **Stream yang disambungkan** berada dalam talian. Untuk [penghantaran melalui HTTP](/ms/open/dingstart/configure-http-push), sahkan URL callback anda terlebih dahulu.
+  </Step>
+  <Step title="Aktifkan peristiwa dan terbitkan versi aplikasi">
+    Dalam **Peristiwa kehadiran**, aktifkan **Pelarasan baki cuti secara manual**. Tetapan suis disimpan secara automatik. Pergi ke **Penerbitan aplikasi > Pengurusan dan penerbitan versi**, semak kebenaran dan skop pengguna, kemudian terbitkan versi tersebut supaya perubahan berkuat kuasa. Gunakan akaun ujian dalam skop pengguna untuk mencetuskan perubahan dan semak log penerima.
+  </Step>
+</Steps>
+
+## Kandungan peristiwa
+
+Untuk Stream, baca medan ini dalam objek `data` yang telah dihuraikan. Untuk HTTP, baca medan ini pada aras teratas permintaan yang telah dinyahsulit. Nama medan membezakan huruf besar dan huruf kecil.
+
+### Medan perniagaan
+
+| Medan | Jenis | Contoh | Penerangan |
+| --- | --- | --- | --- |
+| `leaveCode` | string | `leave_a` | Pengecam unik jenis cuti. Wajib disertakan dalam permintaan HTTP yang telah dinyahsulit. |
+| `opUserId` | string | `admin_a` | ID pengguna pentadbir yang membuat pelarasan. Wajib disertakan dalam permintaan HTTP yang telah dinyahsulit. |
+| `userId` | string | `user_a` | ID pengguna pekerja. Wajib disertakan dalam permintaan HTTP yang telah dinyahsulit. |
+| `updateType` | string | `update` | `add` menambah baki, `delete` memadamkan baki dan `update` mengubahnya. Semak penggunaan huruf besar dan kecil dalam data yang diterima kerana sesetengah contoh turut menggunakan `ADD`. Wajib disertakan dalam permintaan HTTP yang telah dinyahsulit. |
+
+Contoh berikut menggunakan data rekaan. Sembunyikan data peribadi dan butiran perniagaan sebelum merekodkan peristiwa dalam log.
+
+### Medan dan contoh mengikut kaedah penghantaran
+
+<Tabs>
+  <Tab title="Stream">
+    Contoh berikut menunjukkan peristiwa selepas dihuraikan oleh klien Stream.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | ID aplikasi bersepadu. Wajib diisi. |
+    | `eventCorpId` | String | `org_demo` | ID organisasi yang berkaitan dengan peristiwa ini. |
+    | `eventType` | String | `leave_quota_update` | Jenis peristiwa. Nilainya sentiasa `leave_quota_update`. |
+    | `eventId` | String | `evt_42` | ID unik peristiwa. Gunakan ID ini untuk mengesan pendua. |
+    | `eventBornTime` | Long | `1767229200100` | Masa peristiwa dijana dalam milisaat. |
+    | `data` | object | — | Data peristiwa. |
+
+    **Contoh peristiwa**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "leave_quota_update",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "leaveCode": "leave_a",
+        "opUserId": "admin_a",
+        "userId": "user_a",
+        "updateType": "update"
+      }
+    }
+    ```
+
+    <Accordion title="Lihat bingkai WebSocket mentah">
+      Bingkai asal menyimpan metadata peristiwa dalam `headers`. Cap masa ialah rentetan. Huraikan `data` sebagai JSON untuk membaca medan perniagaan.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "leave_quota_update",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"leaveCode\":\"leave_a\",\"opUserId\":\"admin_a\",\"userId\":\"user_a\",\"updateType\":\"update\"}"
+      }
+      ```
+    </Accordion>
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `eventId` untuk mengenal pasti peristiwa pendua. Kembalikan `SUCCESS` selepas memproses peristiwa atau menyimpannya dalam baris gilir yang disimpan secara kekal. Sahkan penerimaan peristiwa pendua tanpa menulis data sekali lagi. Jika pemprosesan gagal buat sementara waktu, kembalikan `LATER` untuk meminta penghantaran semula.
+
+    Jika anda menggunakan SDK Stream, kembalikan status pemprosesan. Jika anda mengendalikan bingkai WebSocket secara langsung, sertakan semula nilai `headers.messageId` bagi penghantaran semasa dalam respons tanpa mengubahnya.
+
+    **Pemprosesan berjaya**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Cuba lagi kemudian**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    Apabila menerima permintaan HTTP POST, sahkan tandatangannya dan nyahsulit medan `encrypt` dalam badan permintaan untuk membaca medan berikut.
+
+    | Medan | Jenis | Contoh | Penerangan |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `leave_quota_update` | Jenis peristiwa. Nilainya sentiasa `leave_quota_update`. |
+    | `EventTime` | Long | `1767229200100` | Masa peristiwa berlaku dalam milisaat. |
+    | `CorpId` | String | `org_demo` | ID organisasi. |
+    | `BizId` | String | `delivery_42` | Kunci idempotensi bagi penghantaran ini. Kunci ini tidak mewakili sebarang data perniagaan. |
+
+    **Contoh permintaan yang telah dinyahsulit**
+
+    ```json
+    {
+      "EventType": "leave_quota_update",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "leaveCode": "leave_a",
+      "opUserId": "admin_a",
+      "userId": "user_a",
+      "updateType": "update"
+    }
+    ```
+
+    **Terima peristiwa dan sahkan penerimaan**
+
+    Gunakan `BizId` untuk mengesan pendua dan pastikan setiap peristiwa diproses sekali sahaja. Selepas peristiwa berjaya diproses, sulitkan rentetan huruf kecil `success`, tandatangani respons dan kembalikan JSON berikut. Jana nilai baharu untuk setiap respons. Contoh ini menggunakan nilai pemegang tempat. Lihat [Gambaran keseluruhan Callback HTTP](/ms/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Penyelesaian masalah
+
+<AccordionGroup>
+  <Accordion title="Mengapa peristiwa ini tiada dalam senarai?">
+    Semak organisasi, jenis aplikasi dan sama ada peristiwa ini tersedia untuk aplikasi anda. Untuk Stream, simpan konfigurasi dan pastikan sekurang-kurangnya satu sambungan berada dalam talian.
+  </Accordion>
+  <Accordion title="Mengapa saya tidak menerima peristiwa?">
+    Pastikan versi aplikasi telah diterbitkan, akaun termasuk dalam skop pengguna dan perkhidmatan penerima sedang berjalan. Cetuskan perubahan yang diterangkan di atas dan cari `leave_quota_update` dalam log.
+  </Accordion>
+  <Accordion title="Mengapa saya menerima peristiwa yang sama berulang kali?">
+    Semak pengesahan penerimaan bagi penghantaran semasa. Gunakan `eventId` untuk Stream dan `BizId` untuk HTTP bagi mengesan pendua.
+  </Accordion>
+</AccordionGroup>
+
+## Dokumentasi berkaitan
+
+- [Gambaran keseluruhan langganan peristiwa](/ms/open/development/event-subscription-overview)
+- [Membangunkan Perkhidmatan Push Peristiwa](/ms/open/development/develop-stream-mode-push-server)
+- [Tanya baki cuti](/ms/open/development/query-holiday-balance)
+- [Perubahan peraturan cuti](/ms/open/development/vacation-rule-change-event)

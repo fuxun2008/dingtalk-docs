@@ -1,0 +1,252 @@
+---
+title: "Approval Instance Started or Ended"
+description: "Track approval instances from submission to completion, withdrawal or deletion and filter notifications by template."
+canonical: "https://help.dingtalk.io/open/development/event-bpms-instance-change"
+"og:locale": "en_US"
+---
+
+<Note>
+  This event is in pre-release testing for DingTalk International. Check the event subscription list for your internal app in the Developer Platform to see if it is available.
+</Note>
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Approval Instance Started or Ended |
+| Event type | `bpms_instance_change` |
+
+## When DingTalk Sends This Event
+
+DingTalk sends this event when an approval instance starts, finishes, is terminated by the initiator or is deleted. Use `processInstanceId` to correlate changes to the same request.
+
+<Tip>
+  For `finish`, use `result` to distinguish approval from rejection. A `terminate` event means the initiator withdrew the request and has no `result`.
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Supported | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **OA Approval Events**, turn on **Approval Instance Started or Ended**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Trigger the change with an in-scope test account and check the receiver logs.
+  </Step>
+</Steps>
+
+### Filter by Approval Template
+
+If subscription settings are available, use the first rule to filter by business category and template, or the second to filter by template alone. Replace `bizCategoryId` and `processCode` with your own values. For `type`, choose `start`, `finish` or `terminate`.
+
+```text
+/v1.0/event/bpms_instance_change/bizCategoryId/{bizCategoryId}/processCode/{processCode}/type/{type}
+/v1.0/event/bpms_instance_change/processCode/{processCode}/type/{type}
+```
+
+For example, subscribe to new requests for the sample template `PROC-DEMO`. For a category-specific rule, use your organization’s category ID, such as `attendance.supply` for missed punch requests. See the category list in [OA Approval Overview](/open/development/workflow-overview#bizcategoryid).
+
+```text
+/v1.0/event/bpms_instance_change/processCode/PROC-DEMO/type/start
+```
+
+## Event Payload
+
+For Stream, read these fields from the parsed `data` object. For HTTP, read them at the top level of the decrypted request. Field names are case-sensitive.
+
+### Business Fields
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `processInstanceId` | string | `inst_42` | Approval instance ID. |
+| `finishTime` | long | `1767229200000` | End time of the approval instance in milliseconds. |
+| `createTime` | long | `1767225600000` | Creation time of the approval instance in milliseconds. |
+| `processCode` | string | `PROC-DEMO` | Unique code of the approval template. |
+| `bizCategoryId` | string | `attendance.supply` | Business category ID for the approval template. |
+| `businessId` | string | `req_42` | Business identifier of the process instance. |
+| `type` | string | `finish` | `start` on submission, `finish` on approval or rejection, `terminate` on withdrawal by the initiator and `delete` on deletion. |
+| `title` | string | `Missed punch request` | Title of the approval instance. |
+| `businessType` | string | `biz_demo` | Business type associated with the instance. |
+| `url` | string | `https://example.com/approval/inst_42` | Link to the approval instance in DingTalk. |
+| `staffId` | string | `user_a` | User ID of the employee who submitted the request. |
+| `result` | string | `agree` | `agree` for approval or `refuse` for rejection. Omitted for `terminate`. Required in HTTP when a decision is returned. |
+
+The examples use fictitious values. Mask personal data and business details before logging events.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    The following example shows the event after the Stream client parses it.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | Unified app ID. Required. |
+    | `eventCorpId` | String | `org_demo` | ID of the organization where the event occurred. |
+    | `eventType` | String | `bpms_instance_change` | Event type. Always `bpms_instance_change`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `eventBornTime` | Long | `1767229200100` | Event creation time in milliseconds. |
+    | `data` | object | — | Event data. |
+
+    **Example event**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "bpms_instance_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "processInstanceId": "inst_42",
+        "finishTime": 1767229200000,
+        "createTime": 1767225600000,
+        "processCode": "PROC-DEMO",
+        "bizCategoryId": "attendance.supply",
+        "businessId": "req_42",
+        "type": "finish",
+        "title": "Missed punch request",
+        "businessType": "biz_demo",
+        "url": "https://example.com/approval/inst_42",
+        "staffId": "user_a",
+        "result": "agree"
+      }
+    }
+    ```
+
+    <Accordion title="View the raw WebSocket frame">
+      The raw frame stores event metadata in `headers`. Timestamps are strings. Parse `data` as JSON to read the business fields.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "bpms_instance_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"processInstanceId\":\"inst_42\",\"finishTime\":1767229200000,\"createTime\":1767225600000,\"processCode\":\"PROC-DEMO\",\"bizCategoryId\":\"attendance.supply\",\"businessId\":\"req_42\",\"type\":\"finish\",\"title\":\"Missed punch request\",\"businessType\":\"biz_demo\",\"url\":\"https://example.com/approval/inst_42\",\"staffId\":\"user_a\",\"result\":\"agree\"}"
+      }
+      ```
+    </Accordion>
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `bpms_instance_change` | Event type. Always `bpms_instance_change`. |
+    | `EventTime` | Long | `1767229200100` | Event time in milliseconds. |
+    | `CorpId` | String | `org_demo` | Organization ID. |
+    | `BizId` | String | `delivery_42` | Idempotency key for this delivery. It has no business meaning. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "bpms_instance_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "processInstanceId": "inst_42",
+      "finishTime": 1767229200000,
+      "createTime": 1767225600000,
+      "processCode": "PROC-DEMO",
+      "bizCategoryId": "attendance.supply",
+      "businessId": "req_42",
+      "type": "finish",
+      "title": "Missed punch request",
+      "businessType": "biz_demo",
+      "url": "https://example.com/approval/inst_42",
+      "staffId": "user_a",
+      "result": "agree"
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    Use `eventId` to detect duplicates and process each event once. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability for this app. For Stream, save the configuration and make sure at least one connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the account is in scope and the receiver is running. Trigger the change described above and search the logs for `bpms_instance_change`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check whether the previous acknowledgment succeeded. For Stream, use the current `messageId`. For HTTP, return the signed, encrypted response. Use `eventId` to avoid processing duplicates.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [Get the Details of a Single Approval Instance](/open/development/obtains-the-details-of-a-single-approval-instance-pop)
+- [Approval Task Started, Ended, or Reassigned](/open/development/event-bpms-task-change)

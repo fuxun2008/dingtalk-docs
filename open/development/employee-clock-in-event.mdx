@@ -1,0 +1,244 @@
+---
+title: "Employee Clocked In or Out"
+description: "Learn when DingTalk sends clock-in and clock-out events and how to receive and acknowledge them over Stream or HTTP."
+canonical: "https://help.dingtalk.io/open/development/employee-clock-in-event"
+"og:locale": "en_US"
+---
+
+<Note>
+  This event is in pre-release testing for DingTalk International. Check the event subscription list for your internal app in the Developer Platform to see if it is available.
+</Note>
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Employee Clocked In or Out |
+| Event type | `attendance_check_record` |
+
+## When DingTalk Sends This Event
+
+When an employee clocks in or out, DingTalk sends the attendance record to subscribed apps. Recalculating records after a schedule change can also trigger this event.
+
+<Tip>
+  DingTalk sends at most one event per employee per minute, even if the employee clocks in or out several times. To retrieve individual records, call [Get Clock-In Details](/open/development/attendance-clock-in-record-is-open).
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Supported | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires. To retrieve clock-in details through the API, also request read access to attendance data.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **Attendance Events**, turn on **Employee Clocked In or Out**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Clock in with a test account in scope and check the receiver logs.
+  </Step>
+</Steps>
+
+## Event Payload
+
+Both delivery methods return an array of records named `dataList`. Read `data.dataList` in the parsed Stream event or `dataList` in the decrypted HTTP request. Field names are case-sensitive.
+
+### Fields in Each Clock-In Record
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `address` | string | `Sample Office` | Clock-in location. |
+| `checkTime` | long | `1767229200000` | Clock-in time as a Unix timestamp in milliseconds. |
+| `corpId` | string | `org_demo` | ID of the employee’s organization. |
+| `locationResult` | string | `Normal` | Location result. `Normal` indicates on-site work and `Outside` indicates field work. |
+| `groupId` | string | `group_a` | Attendance group ID. |
+| `latitude` | double | `1.28` | Latitude of the clock-in location. |
+| `bizId` | string | `record_42` | Business ID associated with the record. |
+| `locationMethod` | string | `MAP` | Clock-in method. `MAP` indicates a location-based clock-in and `WIFI` indicates a Wi-Fi clock-in. |
+| `userId` | string | `user_a` | Employee’s user ID. |
+| `deviceSN` | string | `SN_demo` | Device serial number. Returned only for device-based records, when available. |
+| `checkByUser` | boolean | `true` | `true` for an employee action. `false` for a system recalculation, such as after rescheduling. |
+| `longitude` | double | `103.85` | Longitude of the clock-in location. |
+
+The examples use anonymized data. Mask sensitive values such as user IDs, addresses, coordinates and device serial numbers in logs.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    The Stream client returns the parsed event object shown below. Process each record in `data.dataList`.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | Unified app ID. Required. |
+    | `eventCorpId` | String | `org_demo` | ID of the organization where the event occurred. |
+    | `eventType` | String | `attendance_check_record` | Event type. Always `attendance_check_record`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `eventBornTime` | Long | `1767229200100` | Event creation time in milliseconds. |
+    | `data` | object | — | Event data. |
+    | `data.dataList` | array | — | List of clock-in records. |
+
+    **Example event**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_check_record",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "address": "Sample Office",
+            "checkTime": 1767229200000,
+            "corpId": "org_demo",
+            "locationResult": "Normal",
+            "groupId": "group_a",
+            "latitude": 1.28,
+            "bizId": "record_42",
+            "locationMethod": "MAP",
+            "userId": "user_a",
+            "checkByUser": true,
+            "longitude": 103.85
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="View the raw WebSocket frame">
+      In the raw frame, `headers` contains event metadata and timestamps are strings. Parse `data` as JSON to access `dataList`.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_check_record",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"address\":\"Sample Office\",\"checkTime\":1767229200000,\"corpId\":\"org_demo\",\"locationResult\":\"Normal\",\"groupId\":\"group_a\",\"latitude\":1.28,\"bizId\":\"record_42\",\"locationMethod\":\"MAP\",\"userId\":\"user_a\",\"checkByUser\":true,\"longitude\":103.85}]}"
+      }
+      ```
+    </Accordion>
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_check_record` | Event type. Always `attendance_check_record`. |
+    | `EventTime` | Long | `1767229200100` | Event time in milliseconds. |
+    | `CorpId` | String | `org_demo` | Organization ID. |
+    | `BizId` | String | `delivery_42` | Idempotency key with no business meaning. It is distinct from the record’s `bizId`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `dataList` | array | — | List of clock-in records. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "attendance_check_record",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "address": "Sample Office",
+          "checkTime": 1767229200000,
+          "corpId": "org_demo",
+          "locationResult": "Normal",
+          "groupId": "group_a",
+          "latitude": 1.28,
+          "bizId": "record_42",
+          "locationMethod": "MAP",
+          "userId": "user_a",
+          "checkByUser": true,
+          "longitude": 103.85
+        }
+      ]
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    Use `eventId` to detect duplicates and process each event once. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability. Even if your organization has enabled Attendance, check whether your app can subscribe to this event. For Stream, confirm that you saved the configuration and a connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the employee is in scope and the receiver is running. Wait more than a minute before clocking in again, then search the receiver logs for `attendance_check_record`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check whether the previous acknowledgment succeeded. For Stream, use the current `messageId`. For HTTP, return the signed, encrypted response. Use `eventId` to avoid processing duplicates.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [Get Clock-In Details](/open/development/attendance-clock-in-record-is-open)

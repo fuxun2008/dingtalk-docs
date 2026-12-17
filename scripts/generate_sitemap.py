@@ -7,6 +7,7 @@ Outputs:
   - sitemap-zh.xml     : Simplified Chinese URLs with hreflang alternates
   - sitemap-ja.xml     : Japanese URLs with hreflang alternates
   - sitemap-id.xml     : Indonesian URLs with hreflang alternates
+  - sitemap-ms.xml     : Malay URLs with hreflang alternates
   - sitemapindex.xml   : index pointing to each per-language sitemap
 
 Each <url> block carries <xhtml:link rel="alternate" hreflang="..."> siblings
@@ -241,10 +242,7 @@ def main():
     for lang in SUPPORTED_LANGS:
         out_path = PUBLIC_DIR / f"sitemap-{lang}.xml"
         write_xml(ET.ElementTree(per_lang[lang]), out_path)
-        url_count = sum(
-            1 for p in mdx_paths if classify(p)[0] == lang
-        ) + (1 if "" in base_lang_map and lang in base_lang_map[""] else 0)
-        print(f"  Written {out_path.name}: {url_count} URLs")
+        print(f"  Written {out_path.name}: {len(per_lang[lang])} URLs")
 
     # Write sitemap index
     index_tree = build_sitemapindex()
@@ -256,11 +254,7 @@ def main():
     robots_path.write_text(build_robots_txt(), encoding="utf-8")
     print(f"  Written robots.txt")
 
-    en = sum(1 for p in mdx_paths if classify(p)[0] == "en")
-    zh = sum(1 for p in mdx_paths if classify(p)[0] == "zh")
-    ja = sum(1 for p in mdx_paths if classify(p)[0] == "ja")
-    idn = sum(1 for p in mdx_paths if classify(p)[0] == "id")
-    print(f"  EN: {en}, ZH: {zh}, JA: {ja}, ID: {idn}")
+    print(f"  Total URLs: {len(combined)}")
     print(f"  Unique base paths: {len(base_lang_map)}")
 
     combined_size = (PUBLIC_DIR / "sitemap.xml").stat().st_size / 1024

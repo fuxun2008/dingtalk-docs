@@ -1,0 +1,216 @@
+---
+title: "休暇ルールの変更"
+description: "休暇ルールの変更を検知し、どの休暇タイプの情報を更新する必要があるかを確認する方法を説明します。"
+canonical: "https://help.dingtalk.io/ja/open/development/vacation-rule-change-event"
+"og:locale": "ja_JP"
+---
+
+<Note>
+  DingTalk 国際版では現在、このイベントのリリース前検証を行っています。利用できるかどうかは、開発者プラットフォームで対象の社内アプリのイベントサブスクリプション一覧を確認してください。
+</Note>
+
+## イベント情報
+
+| 項目 | 値 |
+| --- | --- |
+| イベント名 | 休暇ルールの変更 |
+| イベントタイプ | `leave_rule_change` |
+
+## イベントの送信条件
+
+休暇ルールを初期化、追加、削除、または変更すると、DingTalk が対象の休暇タイプのコードを送信します。
+
+<Tip>
+  `leaveCodes` に含まれるすべてのコードを処理してください。社員の休暇残数が手動で調整されたときに通知を受け取るには、`leave_quota_update` をサブスクライブします。
+</Tip>
+
+## 対応するアプリの種類
+
+| アプリの種類 | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| 社内アプリ | 対応 | 対応 | 非対応 |
+
+## イベントのサブスクリプション設定
+
+<Steps>
+  <Step title="アプリの権限を確認する">
+    [開発者プラットフォーム](https://open-dev.dingtalk.io/){target="_blank"}で対象のアプリを選択し、**開発設定 > 権限管理** を開きます。コンソールの案内に従って[必要な権限を申請](/ja/open/development/add-api-permission)します。
+  </Step>
+  <Step title="プッシュ方式を設定する">
+    **開発設定 > イベントサブスクリプション** を開きます。[Stream プッシュ](/ja/open/dingstart/configure-stream-push)の場合は、受信サービスを起動し、接続を検証してから設定を保存します。イベント一覧を表示するには、**接続済み Stream** のうち少なくとも 1 つがオンラインになっている必要があります。[HTTP プッシュ](/ja/open/dingstart/configure-http-push)の場合は、まずコールバック URL を検証します。
+  </Step>
+  <Step title="イベントを有効にしてアプリのバージョンを公開する">
+    **勤怠イベント** で **休暇ルールの変更** をオンにします。変更は自動的に保存されます。**アプリ公開 > バージョン管理とリリース** で権限とアプリの利用範囲を確認し、バージョンを公開して変更を適用します。アプリの利用範囲に含まれるテストアカウントで変更を行い、受信サービスのログを確認してください。
+  </Step>
+</Steps>
+
+## イベントのペイロード
+
+以下のフィールドは、Stream では解析後の `data` オブジェクトに、HTTP では復号後のリクエスト本文の最上位にあります。フィールド名は大文字と小文字を区別します。
+
+### 業務データのフィールド
+
+| フィールド | 型 | 例 | 説明 |
+| --- | --- | --- | --- |
+| `corpId` | string | `org_demo` | 組織 ID。復号後の HTTP リクエストで必須です。 |
+| `leaveCodes` | array | `["leave_a","leave_b"]` | 対象の休暇タイプのコード一覧。復号後の HTTP リクエストで必須です。 |
+| `action` | string | `modify` | `init` はルールの初期化、`add` は追加、`delete` は削除、`modify` は変更を示します。復号後の HTTP リクエストで必須です。 |
+
+以下の例では架空のデータを使用しています。イベントをログに記録する前に、個人情報や業務データをマスクしてください。
+
+### プッシュ方式別のフィールドと例
+
+<Tabs>
+  <Tab title="Stream">
+    以下は、Stream クライアントが解析したイベントオブジェクトの例です。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | アプリの統一 ID。必須です。 |
+    | `eventCorpId` | String | `org_demo` | イベントが発生した組織の ID。 |
+    | `eventType` | String | `leave_rule_change` | イベントタイプ。常に `leave_rule_change` です。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+    | `eventBornTime` | Long | `1767229200100` | イベントの生成時刻（ミリ秒単位）。 |
+    | `data` | object | — | イベントデータ。 |
+
+    **イベントの例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "leave_rule_change",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "corpId": "org_demo",
+        "leaveCodes": [
+          "leave_a",
+          "leave_b"
+        ],
+        "action": "modify"
+      }
+    }
+    ```
+
+    <Accordion title="受信した WebSocket フレームを確認する">
+      受信したフレームでは、イベントのメタデータは `headers` に格納され、タイムスタンプは文字列で表されます。業務データの各フィールドを読み取るには、`data` を JSON として解析してください。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "leave_rule_change",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"corpId\":\"org_demo\",\"leaveCodes\":[\"leave_a\",\"leave_b\"],\"action\":\"modify\"}"
+      }
+      ```
+    </Accordion>
+
+    **イベントの受信と応答**
+
+    `eventId` でイベントの重複を判定します。処理が完了した時点、またはイベントを永続キューに格納した時点で `SUCCESS` を返します。処理済みのイベントが再送された場合は、データを再度書き込まずに成功応答を返します。一時的なエラーで処理に失敗した場合は、`LATER` を返して再送を要求します。
+
+    Stream SDK を使用する場合は、処理ステータスを返します。WebSocket フレームを直接処理する場合は、今回受信したフレームの `headers.messageId` をそのまま応答に含めます。
+
+    **処理に成功した場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **再送を要求する場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    HTTP POST リクエストを受信したら、署名を検証し、リクエスト本文の `encrypt` フィールドを復号して、以下のフィールドを読み取ります。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `leave_rule_change` | イベントタイプ。常に `leave_rule_change` です。 |
+    | `EventTime` | Long | `1767229200100` | イベントの発生時刻（ミリ秒単位）。 |
+    | `CorpId` | String | `org_demo` | 組織 ID。 |
+    | `BizId` | String | `delivery_42` | このプッシュの冪等性を確保するためのキー。業務上の意味はありません。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+
+    **復号後のリクエスト例**
+
+    ```json
+    {
+      "EventType": "leave_rule_change",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "corpId": "org_demo",
+      "leaveCodes": [
+        "leave_a",
+        "leave_b"
+      ],
+      "action": "modify"
+    }
+    ```
+
+    **イベントの受信と応答**
+
+    `eventId` で重複を判定し、各イベントを 1 回だけ処理します。処理に成功したら、小文字の文字列 `success` を暗号化し、応答に署名して次の形式の JSON を返します。以下の値はプレースホルダーです。応答ごとに新しい値を生成してください。詳細は [HTTP コールバックの概要](/ja/open/development/callback-overview)を参照してください。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## トラブルシューティング
+
+<AccordionGroup>
+  <Accordion title="イベントが一覧に表示されないのはなぜですか？">
+    組織とアプリの種類を確認し、対象のアプリでこのイベントを利用できるかどうかを確認してください。Stream の場合は、設定が保存されており、少なくとも 1 つの接続がオンラインになっていることを確認します。
+  </Accordion>
+  <Accordion title="サブスクライブしてもイベントを受信できないのはなぜですか？">
+    アプリのバージョンが公開済みで、アカウントがアプリの利用範囲に含まれ、受信サービスが稼働していることを確認してください。上記の送信条件に沿って変更を行い、受信ログで `leave_rule_change` を検索します。
+  </Accordion>
+  <Accordion title="同じイベントが複数回届くのはなぜですか？">
+    前回の応答が正常に受け付けられたかどうかを確認してください。Stream では今回受信した `messageId` を使用します。HTTP では暗号化した結果に署名して返します。`eventId` を使って重複処理を防いでください。
+  </Accordion>
+</AccordionGroup>
+
+## 関連ドキュメント
+
+- [イベントサブスクリプション概要](/ja/open/development/event-subscription-overview)
+- [イベントプッシュサービスの開発](/ja/open/development/develop-stream-mode-push-server)
+- [休暇ルール一覧の取得](/ja/open/development/holiday-type-query)
+- [休暇残数の手動調整](/ja/open/development/manually-modify-the-holiday-balance)

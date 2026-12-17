@@ -1,0 +1,244 @@
+---
+title: "员工打卡事件"
+description: "了解员工上下班打卡事件的触发条件、推送频率，以及通过 Stream 或 HTTP 接收和应答事件的方法。"
+canonical: "https://help.dingtalk.io/zh/open/development/employee-clock-in-event"
+"og:locale": "zh_CN"
+---
+
+<Note>
+  该事件正在国际版预发环境验证。请在开发者平台中确认目标企业自建应用的事件订阅列表是否包含此事件。
+</Note>
+
+## 事件信息
+
+| 名称 | 值 |
+| --- | --- |
+| 事件名称 | 员工打卡事件 |
+| 事件标识 | `attendance_check_record` |
+
+## 功能描述
+
+员工上班或下班打卡时，钉钉向订阅此事件的应用推送打卡记录。重新排班等操作引起系统重新计算打卡记录时，也可能触发推送。
+
+<Tip>
+  同一员工在一分钟内多次打卡，钉钉只推送一次员工打卡事件。需要核对每次打卡的明细时，可调用[获取打卡详情](/zh/open/development/attendance-clock-in-record-is-open)接口。
+</Tip>
+
+## 支持应用类型
+
+| 应用类型 | Stream 模式推送 | HTTP 推送 | SyncHTTP/RDS 推送 |
+| --- | --- | --- | --- |
+| 企业内部应用 | 支持 | 支持 | 不支持 |
+
+## 订阅事件
+
+<Steps>
+  <Step title="检查应用权限">
+    在[开发者平台](https://open-dev.dingtalk.io/){target="_blank"}中选择目标应用，进入 **开发配置 > 权限管理**。按控制台提示[申请所需权限](/zh/open/development/add-api-permission)。如需调用打卡详情接口，还需申请考勤数据读权限。
+  </Step>
+  <Step title="配置推送方式">
+    进入 **开发配置 > 事件订阅**。选择 [Stream 模式推送](/zh/open/dingstart/configure-stream-push)时，先启动接收服务，验证连接通道并保存。在 **已连接 Stream** 中确认至少有一条连接在线，事件列表才会显示。选择 [HTTP 推送](/zh/open/dingstart/configure-http-push)时，先完成回调地址验证。
+  </Step>
+  <Step title="开启订阅并发布版本">
+    在 **考勤事件** 下开启 **员工打卡事件**。开关变更会自动保存。前往 **应用发布 > 版本管理与发布**，核对权限和应用可用范围，发布应用版本后变更才会生效。用可用范围内的测试账号打卡，检查接收日志。
+  </Step>
+</Steps>
+
+## 事件体描述
+
+两种推送方式都通过 `dataList` 数组返回打卡记录。Stream 解析后的路径为 `data.dataList`，HTTP 解密后的路径为 `dataList`。字段名区分大小写。
+
+### 打卡记录字段
+
+| 字段 | 类型 | 示例值 | 说明 |
+| --- | --- | --- | --- |
+| `address` | string | `示例办公楼` | 打卡地点。 |
+| `checkTime` | long | `1767229200000` | 打卡时间，Unix 时间戳，单位为毫秒。 |
+| `corpId` | string | `org_demo` | 员工所属组织的 ID。 |
+| `locationResult` | string | `Normal` | 定位结果。`Normal` 表示内勤，`Outside` 表示外勤。 |
+| `groupId` | string | `group_a` | 考勤组 ID。 |
+| `latitude` | double | `1.28` | 打卡地点的纬度。 |
+| `bizId` | string | `record_42` | 打卡记录关联的业务 ID。 |
+| `locationMethod` | string | `MAP` | 打卡方式。`MAP` 表示定位打卡，`WIFI` 表示 Wi-Fi 打卡。 |
+| `userId` | string | `user_a` | 打卡员工的用户 ID。 |
+| `deviceSN` | string | `SN_demo` | 设备序列号。仅设备打卡时可能返回。 |
+| `checkByUser` | boolean | `true` | `true` 表示员工主动打卡，`false` 表示重新排班等操作触发了系统重算。 |
+| `longitude` | double | `103.85` | 打卡地点的经度。 |
+
+以下示例均已脱敏。记录日志时，请隐藏用户 ID、地址、经纬度和设备序列号等敏感信息。
+
+### 推送字段和示例
+
+<Tabs>
+  <Tab title="Stream 模式推送">
+    以下是 Stream 客户端解析后的事件对象。请遍历 `data.dataList` 处理每条记录。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | 统一应用 ID，必填。 |
+    | `eventCorpId` | String | `org_demo` | 事件所属组织的 ID。 |
+    | `eventType` | String | `attendance_check_record` | 事件类型，固定为 `attendance_check_record`。 |
+    | `eventId` | String | `evt_42` | 事件唯一 ID，用于去重。 |
+    | `eventBornTime` | Long | `1767229200100` | 事件生成时间，单位为毫秒。 |
+    | `data` | object | — | 事件业务数据。 |
+    | `data.dataList` | array | — | 打卡记录列表。 |
+
+    **事件体示例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_check_record",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "address": "示例办公楼",
+            "checkTime": 1767229200000,
+            "corpId": "org_demo",
+            "locationResult": "Normal",
+            "groupId": "group_a",
+            "latitude": 1.28,
+            "bizId": "record_42",
+            "locationMethod": "MAP",
+            "userId": "user_a",
+            "checkByUser": true,
+            "longitude": 103.85
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="查看原始 WebSocket 接收帧">
+      原始帧的事件信息位于 `headers` 中，时间戳以字符串表示。将 `data` 解析为 JSON 对象即可读取 `dataList`。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_check_record",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"address\":\"示例办公楼\",\"checkTime\":1767229200000,\"corpId\":\"org_demo\",\"locationResult\":\"Normal\",\"groupId\":\"group_a\",\"latitude\":1.28,\"bizId\":\"record_42\",\"locationMethod\":\"MAP\",\"userId\":\"user_a\",\"checkByUser\":true,\"longitude\":103.85}]}"
+      }
+      ```
+    </Accordion>
+
+    **接收与应答**
+
+    用 `eventId` 去重。处理完成或可靠入队后返回 `SUCCESS`。重复事件也应答成功，避免重复写入。临时处理失败时返回 `LATER`，请求稍后重试。
+
+    使用 Stream SDK 时，返回相应的处理状态即可。自行处理 WebSocket 帧时，应答必须原样返回本次推送的 `headers.messageId`。
+
+    **处理成功**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **稍后重试**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP 推送">
+    收到 HTTP POST 请求后，先验证签名并解密请求体中的 `encrypt`，再读取以下字段。
+
+    | 字段 | 类型 | 示例值 | 说明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_check_record` | 事件类型，固定为 `attendance_check_record`。 |
+    | `EventTime` | Long | `1767229200100` | 事件发生时间，单位为毫秒。 |
+    | `CorpId` | String | `org_demo` | 组织 ID。 |
+    | `BizId` | String | `delivery_42` | 用于幂等处理的标识，无业务含义。与打卡记录中的 `bizId` 不同。 |
+    | `eventId` | String | `evt_42` | 事件唯一 ID，用于去重。 |
+    | `dataList` | array | — | 打卡记录列表。 |
+
+    **解密后的事件体示例**
+
+    ```json
+    {
+      "EventType": "attendance_check_record",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "address": "示例办公楼",
+          "checkTime": 1767229200000,
+          "corpId": "org_demo",
+          "locationResult": "Normal",
+          "groupId": "group_a",
+          "latitude": 1.28,
+          "bizId": "record_42",
+          "locationMethod": "MAP",
+          "userId": "user_a",
+          "checkByUser": true,
+          "longitude": 103.85
+        }
+      ]
+    }
+    ```
+
+    **接收与应答**
+
+    按 `eventId` 去重并处理记录。成功后，加密小写字符串 `success`，计算响应签名并返回以下 JSON。字段值均为占位符，每次应答都需动态生成。具体方法见 [HTTP 回调概述](/zh/open/development/callback-overview)。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## 常见问题
+
+<AccordionGroup>
+  <Accordion title="找不到员工打卡事件，如何排查？">
+    确认组织、应用类型和事件开放范围。组织开通考勤后，仍需检查当前应用是否可以订阅此事件。使用 Stream 时，确认已保存配置并且连接在线。
+  </Accordion>
+  <Accordion title="订阅后没有收到打卡通知，如何排查？">
+    检查应用版本是否已发布、员工是否在可用范围内，以及接收端是否正常。间隔一分钟以上再打卡，按 `attendance_check_record` 搜索接收日志。
+  </Accordion>
+  <Accordion title="为什么收到重复推送？">
+    检查上次应答是否成功。Stream 应答需使用当前消息的 `messageId`，HTTP 应答需返回已签名的加密结果。业务去重请使用 `eventId`。
+  </Accordion>
+</AccordionGroup>
+
+## 相关文档
+
+- [事件订阅概述](/zh/open/development/event-subscription-overview)
+- [开发事件推送服务](/zh/open/development/develop-stream-mode-push-server)
+- [获取打卡详情](/zh/open/development/attendance-clock-in-record-is-open)

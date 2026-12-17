@@ -15,7 +15,7 @@
 
 CLI:
   python3 scripts/translate_mdx_batch.py --root docs --lang en
-  python3 scripts/translate_mdx_batch.py --root docs --lang ja --concurrency 4
+  python3 scripts/translate_mdx_batch.py --root docs --lang ja --concurrency 1
   python3 scripts/translate_mdx_batch.py --root docs --lang en --only docs/dingtalk-docs --limit 3
   python3 scripts/translate_mdx_batch.py --root docs --lang en --force
   python3 scripts/translate_mdx_batch.py --root docs --lang en --dry-run --limit 2
@@ -28,6 +28,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import sys
 import time
 from dataclasses import dataclass, asdict
@@ -586,6 +587,10 @@ def write_report(results: list[FileResult], out_dir: Path, started: float, ended
 
 
 async def main_async(args: argparse.Namespace) -> int:
+    cli_bin = os.environ.get("CLAUDE_CLI_BIN") or "claude"
+    if not args.dry_run and not shutil.which(cli_bin):
+        print("[err] 未找到翻译 CLI。请设置 CLAUDE_CLI_BIN 指向可执行文件，或使用 --dry-run 预检。", file=sys.stderr)
+        return 2
     model = args.model or os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-7")
     glossary = load_glossary(args.lang)
     image_desc = json.loads(Path(args.image_desc).read_text(encoding="utf-8")) if args.image_desc else None
@@ -602,7 +607,7 @@ async def main_async(args: argparse.Namespace) -> int:
         f"concurrency={args.concurrency} model={model} timeout={args.timeout}s"
     )
     if args.dry_run:
-        print("[info] dry-run：只统计命中术语，不调 LLM、不写文件")
+        print("[info] dry-run：只统计命中术语，不调 LLM、只写预检报告")
     if args.force:
         print("[info] force=true：会覆盖非占位的已译文件")
 
@@ -630,6 +635,8 @@ async def main_async(args: argparse.Namespace) -> int:
 
     ended = time.time()
     out_dir = OUTPUT_DIR / args.lang
+    if args.dry_run:
+        out_dir = out_dir / "dry-run"
     report_suffix = f"_bucket{args.bucket_id}of{args.bucket_count}" if args.bucket_id is not None and args.bucket_count else ""
     write_report(results, out_dir, started, ended, report_suffix)
 
@@ -645,7 +652,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="批量翻译 mdx：zh/<root>/ → <root>/ (en) / ja/<root>/ (ja) / id/<root>/ (id)")
     p.add_argument("--root", required=True, help="zh 下的根目录，如 docs / aitable")
     p.add_argument("--lang", required=True, choices=["en", "ja", "id"])
-    p.add_argument("--concurrency", type=int, default=4)
+    p.add_argument("--concurrency", type=int, default=1)
     p.add_argument("--model", default=None, help="覆盖默认 ANTHROPIC_MODEL，如 claude-sonnet-4-6")
     p.add_argument("--timeout", type=int, default=240, help="单次 claude CLI 调用超时秒数")
     p.add_argument("--only", default=None, help="只跑路径前缀，如 docs/dingtalk-docs")

@@ -1,0 +1,244 @@
+---
+title: "社員の打刻イベント"
+description: "社員の出退勤の打刻イベントが送信される条件と、Stream または HTTP で受信して応答する方法を説明します。"
+canonical: "https://help.dingtalk.io/ja/open/development/employee-clock-in-event"
+"og:locale": "ja_JP"
+---
+
+<Note>
+  DingTalk 国際版では現在、このイベントのリリース前検証を行っています。利用できるかどうかは、開発者プラットフォームで対象の社内アプリのイベントサブスクリプション一覧を確認してください。
+</Note>
+
+## イベント情報
+
+| 項目 | 値 |
+| --- | --- |
+| イベント名 | 社員の打刻イベント |
+| イベントタイプ | `attendance_check_record` |
+
+## イベントの送信条件
+
+社員が出勤または退勤を打刻すると、DingTalk はこのイベントをサブスクライブしているアプリに打刻記録を送信します。シフトの変更などに伴って打刻記録が再計算されたときにも、このイベントが送信されることがあります。
+
+<Tip>
+  同じ社員が 1 分間に何度打刻しても、DingTalk が送信するイベントはその社員につき 1 分間に最大 1 件です。個々の打刻記録を取得するには、[打刻詳細の取得](/ja/open/development/attendance-clock-in-record-is-open) API を呼び出してください。
+</Tip>
+
+## 対応するアプリの種類
+
+| アプリの種類 | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| 社内アプリ | 対応 | 対応 | 非対応 |
+
+## イベントのサブスクリプション設定
+
+<Steps>
+  <Step title="アプリの権限を確認する">
+    [開発者プラットフォーム](https://open-dev.dingtalk.io/){target="_blank"}で対象のアプリを選択し、**開発設定 > 権限管理** を開きます。コンソールの案内に従って[必要な権限を申請](/ja/open/development/add-api-permission)します。API で打刻詳細を取得する場合は、勤怠データの読み取り権限も申請してください。
+  </Step>
+  <Step title="プッシュ方式を設定する">
+    **開発設定 > イベントサブスクリプション** を開きます。[Stream プッシュ](/ja/open/dingstart/configure-stream-push)の場合は、受信サービスを起動し、接続を検証してから設定を保存します。イベント一覧を表示するには、**接続済み Stream** のうち少なくとも 1 つがオンラインになっている必要があります。[HTTP プッシュ](/ja/open/dingstart/configure-http-push)の場合は、まずコールバック URL を検証します。
+  </Step>
+  <Step title="イベントを有効にしてアプリのバージョンを公開する">
+    **勤怠イベント** で **社員の打刻イベント** をオンにします。変更は自動的に保存されます。**アプリ公開 > バージョン管理とリリース** で権限とアプリの利用範囲を確認し、バージョンを公開して変更を適用します。利用範囲に含まれるテストアカウントで出勤を打刻し、受信サービスのログを確認してください。
+  </Step>
+</Steps>
+
+## イベントのペイロード
+
+どちらのプッシュ方式でも、打刻記録は `dataList` という配列で返されます。Stream では解析後のイベントの `data.dataList`、HTTP では復号後のリクエストの `dataList` を参照してください。フィールド名は大文字と小文字を区別します。
+
+### 打刻記録のフィールド
+
+| フィールド | 型 | 例 | 説明 |
+| --- | --- | --- | --- |
+| `address` | string | `サンプルオフィス` | 打刻場所。 |
+| `checkTime` | long | `1767229200000` | 打刻時刻をミリ秒単位の Unix タイムスタンプで表した値。 |
+| `corpId` | string | `org_demo` | 社員が所属する組織の ID。 |
+| `locationResult` | string | `Normal` | 位置情報の判定結果。`Normal` は内勤、`Outside` は外勤を示します。 |
+| `groupId` | string | `group_a` | 勤怠グループ ID。 |
+| `latitude` | double | `1.28` | 打刻場所の緯度。 |
+| `bizId` | string | `record_42` | 打刻記録に関連付けられた業務 ID。 |
+| `locationMethod` | string | `MAP` | 打刻方法。`MAP` は位置情報打刻、`WIFI` は Wi-Fi 打刻を示します。 |
+| `userId` | string | `user_a` | 社員のユーザー ID。 |
+| `deviceSN` | string | `SN_demo` | デバイスのシリアル番号。デバイスを使った打刻で、番号を取得できる場合にのみ返されます。 |
+| `checkByUser` | boolean | `true` | 社員自身の打刻であれば `true`、シフト変更などに伴うシステムの再計算であれば `false` です。 |
+| `longitude` | double | `103.85` | 打刻場所の経度。 |
+
+以下の例では、匿名化したデータを使用しています。ログに記録する際は、ユーザー ID、住所、緯度・経度、デバイスのシリアル番号などの機密情報をマスクしてください。
+
+### プッシュ方式別のフィールドと例
+
+<Tabs>
+  <Tab title="Stream">
+    Stream クライアントは、次のように解析したイベントオブジェクトを返します。`data.dataList` の各レコードを順に処理してください。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | アプリの統一 ID。必須です。 |
+    | `eventCorpId` | String | `org_demo` | イベントが発生した組織の ID。 |
+    | `eventType` | String | `attendance_check_record` | イベントタイプ。常に `attendance_check_record` です。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+    | `eventBornTime` | Long | `1767229200100` | イベントの生成時刻（ミリ秒単位）。 |
+    | `data` | object | — | イベントデータ。 |
+    | `data.dataList` | array | — | 打刻記録の一覧。 |
+
+    **イベントの例**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "attendance_check_record",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "dataList": [
+          {
+            "address": "サンプルオフィス",
+            "checkTime": 1767229200000,
+            "corpId": "org_demo",
+            "locationResult": "Normal",
+            "groupId": "group_a",
+            "latitude": 1.28,
+            "bizId": "record_42",
+            "locationMethod": "MAP",
+            "userId": "user_a",
+            "checkByUser": true,
+            "longitude": 103.85
+          }
+        ]
+      }
+    }
+    ```
+
+    <Accordion title="受信した WebSocket フレームを確認する">
+      解析前のフレームでは、イベントのメタデータは `headers` に格納され、タイムスタンプは文字列で表されます。`data` を JSON として解析すると `dataList` を取得できます。
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "attendance_check_record",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"dataList\":[{\"address\":\"サンプルオフィス\",\"checkTime\":1767229200000,\"corpId\":\"org_demo\",\"locationResult\":\"Normal\",\"groupId\":\"group_a\",\"latitude\":1.28,\"bizId\":\"record_42\",\"locationMethod\":\"MAP\",\"userId\":\"user_a\",\"checkByUser\":true,\"longitude\":103.85}]}"
+      }
+      ```
+    </Accordion>
+
+    **イベントの受信と応答**
+
+    `eventId` でイベントの重複を判定します。処理が完了した時点、またはイベントを永続キューに格納した時点で `SUCCESS` を返します。処理済みのイベントが再送された場合は、データを再度書き込まずに成功応答を返します。一時的なエラーで処理に失敗した場合は、`LATER` を返して再送を要求します。
+
+    Stream SDK を使用する場合は、処理ステータスを返します。WebSocket フレームを直接処理する場合は、今回受信したフレームの `headers.messageId` をそのまま応答に含めます。
+
+    **処理に成功した場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **再送を要求する場合**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    HTTP POST リクエストを受信したら、署名を検証し、リクエスト本文の `encrypt` フィールドを復号して、以下のフィールドを読み取ります。
+
+    | フィールド | 型 | 例 | 説明 |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `attendance_check_record` | イベントタイプ。常に `attendance_check_record` です。 |
+    | `EventTime` | Long | `1767229200100` | イベントの発生時刻（ミリ秒単位）。 |
+    | `CorpId` | String | `org_demo` | 組織 ID。 |
+    | `BizId` | String | `delivery_42` | 業務上の意味を持たない冪等性キーです。打刻記録の `bizId` とは異なります。 |
+    | `eventId` | String | `evt_42` | イベントの一意の ID。重複の判定に使用します。 |
+    | `dataList` | array | — | 打刻記録の一覧。 |
+
+    **復号後のリクエスト例**
+
+    ```json
+    {
+      "EventType": "attendance_check_record",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "dataList": [
+        {
+          "address": "サンプルオフィス",
+          "checkTime": 1767229200000,
+          "corpId": "org_demo",
+          "locationResult": "Normal",
+          "groupId": "group_a",
+          "latitude": 1.28,
+          "bizId": "record_42",
+          "locationMethod": "MAP",
+          "userId": "user_a",
+          "checkByUser": true,
+          "longitude": 103.85
+        }
+      ]
+    }
+    ```
+
+    **イベントの受信と応答**
+
+    `eventId` で重複を判定し、各イベントを 1 回だけ処理します。処理に成功したら、小文字の文字列 `success` を暗号化し、応答に署名して次の形式の JSON を返します。以下の値はプレースホルダーです。応答ごとに新しい値を生成してください。詳細は [HTTP コールバックの概要](/ja/open/development/callback-overview)を参照してください。
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## トラブルシューティング
+
+<AccordionGroup>
+  <Accordion title="イベントが一覧に表示されないのはなぜですか？">
+    組織、アプリの種類、イベントの提供状況を確認してください。組織で勤怠機能を有効にしていても、対象のアプリでこのイベントをサブスクライブできるかどうかを確認する必要があります。Stream の場合は、設定が保存され、少なくとも 1 つの接続がオンラインになっていることを確認してください。
+  </Accordion>
+  <Accordion title="イベントを受信できない場合はどうすればよいですか？">
+    アプリのバージョンが公開済みで、対象の社員がアプリの利用範囲に含まれ、受信サービスが稼働していることを確認してください。1 分以上経過してから再度打刻し、受信サービスのログで `attendance_check_record` を検索してください。
+  </Accordion>
+  <Accordion title="同じイベントが複数回届くのはなぜですか？">
+    前回の応答が正常に受け付けられたかどうかを確認してください。Stream では今回受信した `messageId` を使用します。HTTP では暗号化した結果に署名して返します。`eventId` を使って重複処理を防いでください。
+  </Accordion>
+</AccordionGroup>
+
+## 関連ドキュメント
+
+- [イベントサブスクリプション概要](/ja/open/development/event-subscription-overview)
+- [イベントプッシュサービスの開発](/ja/open/development/develop-stream-mode-push-server)
+- [打刻詳細の取得](/ja/open/development/attendance-clock-in-record-is-open)

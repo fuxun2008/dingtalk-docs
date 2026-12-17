@@ -1,0 +1,239 @@
+---
+title: "Time-Limited OA Approval Updated"
+description: "Parse time-based OA approval notifications and identify the rule, task, action and recipients."
+canonical: "https://help.dingtalk.io/open/development/events-oa-timeout-plugin-task-msg"
+"og:locale": "en_US"
+---
+
+<Note>
+  This event is in pre-release testing for DingTalk International. Check the event subscription list for your internal app in the Developer Platform to see if it is available.
+</Note>
+
+## Event Information
+
+| Property | Value |
+| --- | --- |
+| Event name | Time-Limited OA Approval Updated |
+| Event type | `oa_timeout_plugin_task_msg` |
+
+## When DingTalk Sends This Event
+
+When the OA time-limit plugin notifies the relevant people, DingTalk also sends the notification to the subscribed app. Use it to coordinate reminders or follow-up actions in your system.
+
+<Tip>
+  Parse `msg` as a JSON string after reading the event. If you need the rule details, parse the nested `taskContent` string separately. A reminder alone does not indicate a final decision.
+</Tip>
+
+## Supported App Types
+
+| App type | Stream | HTTP | SyncHTTP/RDS |
+| --- | --- | --- | --- |
+| Internal app | Supported | Supported | Not supported |
+
+## Subscribe to the Event
+
+<Steps>
+  <Step title="Check app permissions">
+    Select your app in the [Developer Platform](https://open-dev.dingtalk.io/){target="_blank"} and open **Development configuration > Permission management**. [Request any permissions](/open/development/add-api-permission) the console requires.
+  </Step>
+  <Step title="Configure delivery">
+    Go to **Development configuration > Event subscription**. For [Stream delivery](/open/dingstart/configure-stream-push), start your receiver, verify the connection and save. At least one connection under **Connected Streams** must be online for the event list to appear. For [HTTP delivery](/open/dingstart/configure-http-push), verify your callback URL first.
+  </Step>
+  <Step title="Enable the event and publish the app version">
+    Under **OA Approval Events**, turn on **Time-Limited OA Approval Updated**. The switch saves automatically. Go to **Application Publishing > Version management and release**, check permissions and user scope, and publish the version to apply the change. Trigger the change with an in-scope test account and check the receiver logs.
+  </Step>
+</Steps>
+
+## Event Payload
+
+For Stream, read these fields from the parsed `data` object. For HTTP, read them at the top level of the decrypted request. Field names are case-sensitive.
+
+### Business Fields
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `msg` | string | — | Notification details encoded as a JSON string. |
+| `activityId` | string | `act_a` | ID of the workflow step. |
+| `instanceId` | string | `inst_42` | Approval instance ID. |
+| `corpId` | string | `org_demo` | Organization ID. |
+| `processCode` | string | `PROC-DEMO` | Unique code of the approval template. |
+| `sysParam` | object | `{}` | System parameters for the callback. This can be an empty object. |
+| `msgTag` | string | `taskTrigger` | Notification type. |
+| `taskId` | string | `12345` | Approval task ID. |
+
+### Fields in the Decoded Message
+
+These fields are inside the JSON string `msg`. The example shows a reminder sent three minutes after the timer starts.
+
+| Field | Type | Example | Description |
+| --- | --- | --- | --- |
+| `taskExeTime` | long | `1767229200000` | Scheduled task execution time in milliseconds. |
+| `pluginTaskId` | long | `123456` | Scheduler’s task ID. Preserve the full integer precision when parsing large IDs. |
+| `triggerType` | integer | `1` | `1` for an elapsed time rule or `2` for a fixed time rule. |
+| `actionType` | string | `remind` | `remind` sends a reminder, `agree` approves, `forward` reassigns and `refuse` rejects. |
+| `isRemind` | boolean | `true` | Whether a reminder is sent. |
+| `userIds` | array | `["user_b"]` | User IDs of the notification recipients. |
+| `taskContent` | string | — | Rule configuration encoded as a JSON string in this example. |
+
+The examples use fictitious values. Mask personal data and business details before logging events.
+
+### Delivery Fields and Examples
+
+<Tabs>
+  <Tab title="Stream">
+    The following example shows the event after the Stream client parses it.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `eventUnifiedAppId` | String | `app_demo` | Unified app ID. Required. |
+    | `eventCorpId` | String | `org_demo` | ID of the organization where the event occurred. |
+    | `eventType` | String | `oa_timeout_plugin_task_msg` | Event type. Always `oa_timeout_plugin_task_msg`. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+    | `eventBornTime` | Long | `1767229200100` | Event creation time in milliseconds. |
+    | `data` | object | — | Event data. |
+
+    **Example event**
+
+    ```json
+    {
+      "eventUnifiedAppId": "app_demo",
+      "eventCorpId": "org_demo",
+      "eventType": "oa_timeout_plugin_task_msg",
+      "eventId": "evt_42",
+      "eventBornTime": 1767229200100,
+      "data": {
+        "msg": "{\"taskExeTime\":1767229200000,\"pluginTaskId\":123456,\"triggerType\":1,\"actionType\":\"remind\",\"isRemind\":true,\"userIds\":[\"user_b\"],\"taskContent\":\"{\\\"expiresUnit\\\":\\\"days\\\",\\\"activityId\\\":\\\"act_a\\\",\\\"groups\\\":{\\\"reminders\\\":[{\\\"name\\\":\\\"Current approver\\\",\\\"id\\\":\\\"approver\\\",\\\"type\\\":\\\"sys\\\"}],\\\"actionType\\\":\\\"remind\\\",\\\"triggerUnit\\\":\\\"minutes\\\",\\\"triggerTime\\\":3,\\\"remindTypes\\\":[\\\"dingMsg\\\"],\\\"addTaskRemark\\\":true},\\\"triggerType\\\":1,\\\"expiresTime\\\":0}\"}",
+        "activityId": "act_a",
+        "instanceId": "inst_42",
+        "corpId": "org_demo",
+        "processCode": "PROC-DEMO",
+        "sysParam": {},
+        "msgTag": "taskTrigger",
+        "taskId": "12345"
+      }
+    }
+    ```
+
+    <Accordion title="View the raw WebSocket frame">
+      The raw frame stores event metadata in `headers`. Timestamps are strings. Parse `data` as JSON to read the business fields.
+
+      ```json
+      {
+        "specVersion": "1.0",
+        "type": "EVENT",
+        "headers": {
+          "topic": "*",
+          "contentType": "application/json",
+          "messageId": "msg_42",
+          "time": "1767229200200",
+          "eventType": "oa_timeout_plugin_task_msg",
+          "eventId": "evt_42",
+          "eventCorpId": "org_demo",
+          "eventUnifiedAppId": "app_demo",
+          "eventBornTime": "1767229200100"
+        },
+        "data": "{\"msg\":\"{\\\"taskExeTime\\\":1767229200000,\\\"pluginTaskId\\\":123456,\\\"triggerType\\\":1,\\\"actionType\\\":\\\"remind\\\",\\\"isRemind\\\":true,\\\"userIds\\\":[\\\"user_b\\\"],\\\"taskContent\\\":\\\"{\\\\\\\"expiresUnit\\\\\\\":\\\\\\\"days\\\\\\\",\\\\\\\"activityId\\\\\\\":\\\\\\\"act_a\\\\\\\",\\\\\\\"groups\\\\\\\":{\\\\\\\"reminders\\\\\\\":[{\\\\\\\"name\\\\\\\":\\\\\\\"Current approver\\\\\\\",\\\\\\\"id\\\\\\\":\\\\\\\"approver\\\\\\\",\\\\\\\"type\\\\\\\":\\\\\\\"sys\\\\\\\"}],\\\\\\\"actionType\\\\\\\":\\\\\\\"remind\\\\\\\",\\\\\\\"triggerUnit\\\\\\\":\\\\\\\"minutes\\\\\\\",\\\\\\\"triggerTime\\\\\\\":3,\\\\\\\"remindTypes\\\\\\\":[\\\\\\\"dingMsg\\\\\\\"],\\\\\\\"addTaskRemark\\\\\\\":true},\\\\\\\"triggerType\\\\\\\":1,\\\\\\\"expiresTime\\\\\\\":0}\\\"}\",\"activityId\":\"act_a\",\"instanceId\":\"inst_42\",\"corpId\":\"org_demo\",\"processCode\":\"PROC-DEMO\",\"sysParam\":{},\"msgTag\":\"taskTrigger\",\"taskId\":\"12345\"}"
+      }
+      ```
+    </Accordion>
+
+    **Receive and acknowledge the event**
+
+    Deduplicate events by `eventId`. Return `SUCCESS` after processing or durably queuing the event. Acknowledge duplicates without repeating the write. If processing fails temporarily, return `LATER` to request a retry.
+
+    If you use the Stream SDK, return the processing status. If you handle WebSocket frames directly, echo the current delivery’s `headers.messageId` in the response.
+
+    **Successful processing**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"SUCCESS\",\"message\":\"success\"}"
+    }
+    ```
+
+    **Retry later**
+
+    ```json
+    {
+      "code": 200,
+      "message": "OK",
+      "headers": {
+        "messageId": "msg_42",
+        "contentType": "application/json"
+      },
+      "data": "{\"status\":\"LATER\",\"message\":\"later\"}"
+    }
+    ```
+  </Tab>
+  <Tab title="HTTP">
+    When you receive an HTTP POST request, verify its signature and decrypt the `encrypt` field in the request body to read these fields.
+
+    | Field | Type | Example | Description |
+    | --- | --- | --- | --- |
+    | `EventType` | String | `oa_timeout_plugin_task_msg` | Event type. Always `oa_timeout_plugin_task_msg`. |
+    | `EventTime` | Long | `1767229200100` | Event time in milliseconds. |
+    | `CorpId` | String | `org_demo` | Organization ID. |
+    | `BizId` | String | `delivery_42` | Idempotency key for this delivery. It has no business meaning. |
+    | `eventId` | String | `evt_42` | Unique event ID. Use it to detect duplicates. |
+
+    **Example decrypted request**
+
+    ```json
+    {
+      "EventType": "oa_timeout_plugin_task_msg",
+      "EventTime": 1767229200100,
+      "CorpId": "org_demo",
+      "BizId": "delivery_42",
+      "eventId": "evt_42",
+      "msg": "{\"taskExeTime\":1767229200000,\"pluginTaskId\":123456,\"triggerType\":1,\"actionType\":\"remind\",\"isRemind\":true,\"userIds\":[\"user_b\"],\"taskContent\":\"{\\\"expiresUnit\\\":\\\"days\\\",\\\"activityId\\\":\\\"act_a\\\",\\\"groups\\\":{\\\"reminders\\\":[{\\\"name\\\":\\\"Current approver\\\",\\\"id\\\":\\\"approver\\\",\\\"type\\\":\\\"sys\\\"}],\\\"actionType\\\":\\\"remind\\\",\\\"triggerUnit\\\":\\\"minutes\\\",\\\"triggerTime\\\":3,\\\"remindTypes\\\":[\\\"dingMsg\\\"],\\\"addTaskRemark\\\":true},\\\"triggerType\\\":1,\\\"expiresTime\\\":0}\"}",
+      "activityId": "act_a",
+      "instanceId": "inst_42",
+      "corpId": "org_demo",
+      "processCode": "PROC-DEMO",
+      "sysParam": {},
+      "msgTag": "taskTrigger",
+      "taskId": "12345"
+    }
+    ```
+
+    **Receive and acknowledge the event**
+
+    Use `eventId` to detect duplicates and process each event once. On success, encrypt the lowercase string `success`, sign the response and return the JSON below. Generate fresh values for each response. The example uses placeholders. See [HTTP Callback Overview](/open/development/callback-overview).
+
+    ```json
+    {
+      "msg_signature": "signature_demo",
+      "timeStamp": "1767229200",
+      "nonce": "nonce_demo",
+      "encrypt": "encrypted_success_demo"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Why is the event missing from the list?">
+    Check the organization, app type and event availability for this app. For Stream, save the configuration and make sure at least one connection is online.
+  </Accordion>
+  <Accordion title="Why am I not receiving events?">
+    Check that the app version is published, the account is in scope and the receiver is running. Trigger the change described above and search the logs for `oa_timeout_plugin_task_msg`.
+  </Accordion>
+  <Accordion title="Why do I receive duplicate events?">
+    Check whether the previous acknowledgment succeeded. For Stream, use the current `messageId`. For HTTP, return the signed, encrypted response. Use `eventId` to avoid processing duplicates.
+  </Accordion>
+</AccordionGroup>
+
+## Related Documentation
+
+- [Event Subscription Overview](/open/development/event-subscription-overview)
+- [Develop the Event Push Service](/open/development/develop-stream-mode-push-server)
+- [OA Approval Overview](/open/development/workflow-overview)
+- [Approval Task Started, Ended, or Reassigned](/open/development/event-bpms-task-change)
