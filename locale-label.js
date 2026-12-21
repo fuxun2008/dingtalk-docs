@@ -1,5 +1,5 @@
 /* ============================================================
-   DingTalk Help Center — 借码 uz 的马来语（Bahasa Melayu）chrome 汉化补丁
+   DingTalk Help Center — Mintlify 马来语映射和阿里云控件文案
    - Mintlify 自动加载根目录 .js，全站生效、页面可交互后运行。
    - 背景：Mintlify docs.json 的 language 是封闭 enum，不含 ms（马来语）。
      ms 语言块借用受支持码 uz 注册以过校验（URL 仍是 /ms/，由 pages 路径决定）。
@@ -16,7 +16,7 @@
    - Mintlify 是 Next.js SPA：MutationObserver 兜住路由切换 / 下拉重建后的
      DOM 重绘。所有改动幂等（只改文本，反复运行结果一致）。
    - 文档正文本身已是马来语译文，本脚本不碰正文，只改平台内置 chrome。
-   - 平台一旦原生支持 ms，把 docs.json 语言码改回 "ms" 并删除本脚本即可。
+   - Mintlify 原生支持 ms 后可单独移除 uz 映射。
    ============================================================ */
 (function () {
   if (typeof document === "undefined") return;
@@ -122,7 +122,62 @@
     location.assign(localizedPath(item.getAttribute(FIXED_ATTR)));
   }
 
+  // 仅处理平台控件已知的默认文案，避免替换文章、代码和搜索结果中的同名文字。
+  var CLOUD_LABELS = {
+    "Copy the contents from the code block": {
+      zh: "复制代码块内容", ja: "コードブロックの内容をコピー",
+      id: "Salin isi blok kode", ms: "Salin kandungan blok kod"
+    },
+    "AI 助手快捷入口": {
+      en: "AI assistant shortcut", ja: "AIアシスタントへのショートカット",
+      id: "Pintasan Asisten AI", ms: "Akses pantas Pembantu AI"
+    },
+    "询问 AI": { en: "Ask AI", ja: "AI に質問", id: "Tanya AI", ms: "Tanya AI" },
+    "发送给 AI": { en: "Send to AI", ja: "AI に送信", id: "Kirim ke AI", ms: "Hantar kepada AI" },
+    "Dock the input in the lower right": {
+      zh: "将输入框停靠在右下角", ja: "入力欄を右下に固定",
+      id: "Sematkan kotak input di kanan bawah", ms: "Letakkan kotak input di sudut kanan bawah"
+    }
+  };
+  var translated = new WeakMap();
+
+  function cloudLabel(el, lang) {
+    var current = el.getAttribute("aria-label");
+    var previous = translated.get(el);
+    var key = previous && previous.text === current ? previous.key : current;
+    if (!Object.prototype.hasOwnProperty.call(CLOUD_LABELS, key)) return;
+    var text = CLOUD_LABELS[key][lang] || key;
+    if (current === text) return;
+    el.setAttribute("aria-label", text);
+    translated.set(el, { key: key, text: text });
+  }
+
+  function malaySearchHints() {
+    var field = document.querySelector('[role="dialog"] input[type="search"][role="combobox"]');
+    if (!field) return;
+    var dialog = field.closest('[role="dialog"]');
+    var hints = { "切换": "Tukar", "打开": "Buka", "关闭": "Tutup" };
+    dialog.querySelectorAll('kbd[aria-hidden="true"] + span').forEach(function (el) {
+      if (el.children.length || el.closest('[role="option"], [role="listbox"], a')) return;
+      var key = el.textContent.trim();
+      if (Object.prototype.hasOwnProperty.call(hints, key)) el.textContent = hints[key];
+    });
+    var clear = field.parentElement.querySelector('button[aria-label="Clear"]');
+    if (clear) clear.setAttribute("aria-label", "Kosongkan carian");
+  }
+
+  function localizeCloudControls() {
+    var shell = document.querySelector(".adoc-shell");
+    if (!shell) return;
+    var prefix = location.pathname.match(/^\/(zh|ja|id|ms)(?:\/|$)/);
+    var lang = prefix ? prefix[1] : "en";
+    var controls = 'article .code-block button[aria-label], #ai-assistant-dock[aria-label], #ai-assistant-dock [aria-label]';
+    shell.querySelectorAll(controls).forEach(function (el) { cloudLabel(el, lang); });
+    if (lang === "ms") malaySearchHints();
+  }
+
   function relabelAll() {
+    localizeCloudControls();
     // 0) <html lang>：uz → ms；切换器误禁用项解禁。
     fixHtmlLang();
     enableLocaleItems();
