@@ -27,11 +27,32 @@
     return false;
   }
 
+  function usableAssistantButton(button) {
+    if (button.disabled || button.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return false;
+    var rect = button.getBoundingClientRect();
+    var style = getComputedStyle(button);
+    return rect.width > 0 && rect.height > 0 && style.visibility === "visible" &&
+      style.pointerEvents !== "none" && style.opacity !== "0";
+  }
+
+  // 阿里云文章页已有独立的助手按钮，首页则可能只有底部输入栏。
+  function syncAssistantDock(embedded) {
+    var dock = document.getElementById("ai-assistant-dock");
+    if (!dock || !dock.parentElement.classList.contains("adoc-shell")) return;
+    var shell = dock.parentElement;
+    var article = !embedded && !shell.querySelector(".dt-home") && shell.querySelector("article");
+    var input = dock.querySelector("textarea");
+    var buttons = shell.querySelectorAll("button.ai-assistant-button");
+    var redundant = article && input && !input.value && Array.from(buttons).some(usableAssistantButton);
+    dock.classList.toggle("dt-dock-redundant", !!redundant);
+  }
+
   function sync() {
     var on = wantsEmbed();
     var has = document.documentElement.classList.contains(CLS);
     if (on && !has) document.documentElement.classList.add(CLS);
     else if (!on && has) document.documentElement.classList.remove(CLS);
+    syncAssistantDock(on);
   }
 
   // Carry the embed flag onto same-origin navigations so a shared page
@@ -86,6 +107,7 @@
     };
   });
   window.addEventListener("popstate", schedule);
+  window.addEventListener("resize", schedule);
   document.addEventListener("click", onClick, true);
 
   var obs = new MutationObserver(schedule);

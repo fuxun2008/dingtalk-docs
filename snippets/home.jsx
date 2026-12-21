@@ -1,6 +1,6 @@
 /* ============================================================
    DingTalk Help Center — Landing components
-   - Used by /index.mdx, /zh/index.mdx, /ja/index.mdx
+   - Shared by the en, zh, ja, id and ms landing pages
    - Styles live in /style.css under the .dt-home namespace
    - NOTE: Mintlify's .jsx snippet compiler treats the file like
      MDX, so module-level `const` declarations are NOT reliably
@@ -19,8 +19,8 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
      search dialog instead of a dead URL. */
   const buildStructuredData = (l) => {
     const lp = l === "en" ? "/" : "/" + l + "/";
-    const inLang = { en: "en-US", zh: "zh-CN", ja: "ja-JP", id: "id-ID" }[l] || "en-US";
-    const altName = { en: "DingTalk Help Center", zh: "钉钉帮助中心", ja: "DingTalk ヘルプセンター", id: "Pusat Bantuan DingTalk" }[l];
+    const inLang = { en: "en-US", zh: "zh-CN", ja: "ja-JP", id: "id-ID", ms: "ms-MY" }[l] || "en-US";
+    const altName = { en: "DingTalk Help Center", zh: "钉钉帮助中心", ja: "DingTalk ヘルプセンター", id: "Pusat Bantuan DingTalk", ms: "Pusat Bantuan DingTalk" }[l];
     const siteUrl = "https://help.dingtalk.io" + lp;
     const logo = "https://img.alicdn.com/imgextra/i2/O1CN01YT67eU1F0F4n6LlTN_!!6000000000424-2-tps-1024-1024.png";
     return {
@@ -97,291 +97,157 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
   /* icons whose path data requires the even-odd fill rule to render hollows */
   const I_EVENODD = new Set(['yida', 'att', 'appr', 'other']);
 
-  /* ---- Mintlify search trigger ----
-     openSearchWithQuery("") -> open the built-in search dialog (empty state).
-     openSearchWithQuery("foo") -> open + prefill "foo" + trigger React's onChange
-     so Mintlify runs the query and renders results immediately.
-     Mintlify renders the dialog via React portal, so we poll a few frames
-     until its <input> mounts, then use the prototype value setter to make
-     React notice the programmatic change. */
-  const openSearchWithQuery = (query) => {
-    if (typeof document === "undefined") return;
-    if (openSearchWithQuery._lock) return;
-    openSearchWithQuery._lock = true;
-    setTimeout(() => { openSearchWithQuery._lock = false; }, 300);
-
-    const btn = document.querySelector(
-      'button[id*="search-bar-entry"], button[aria-label*="Search" i], [data-search-trigger]'
+  // 两站的原生触发器在自定义首页可能不可见，但仍可打开原生弹窗。
+  const mintTrigger = 'button#search-bar-entry, button#search-bar-entry-mobile';
+  const adocTrigger = 'button.adoc-search-trigger, button.mobile-search-btn';
+  const isAdoc = () => !!document.querySelector(".adoc-shell");
+  const searchFrame = useRef(0);
+  const searchInput = (adoc) => {
+    const selector = adoc
+      ? '[role="dialog"] input[type="search"][role="combobox"]'
+      : '[role="dialog"] input#search-input, [data-component-part="search-modal"] input[data-component-part="search-input"]';
+    const inputs = Array.from(document.querySelectorAll(selector)).filter((el) =>
+      !el.disabled && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
+      el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility === "visible"
     );
-    if (btn) {
-      btn.click();
-    } else {
-      const isMac = navigator.platform.toLowerCase().includes("mac");
-      window.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "k",
-          code: "KeyK",
-          metaKey: isMac,
-          ctrlKey: !isMac,
-          bubbles: true,
-        })
-      );
-    }
-
-    const trimmed = (query || "").trim();
-    if (!trimmed) return;
-
-    let tries = 0;
-    const maxTries = 18;
-    const tick = () => {
-      tries++;
-      const input =
-        document.querySelector("#search-input") ||
-        document.querySelector('[role="dialog"] input[role="combobox"]') ||
-        document.querySelector('[role="dialog"] input');
-      if (input) {
-        const setter = Object.getOwnPropertyDescriptor(
-          window.HTMLInputElement.prototype,
-          "value"
-        ).set;
-        setter.call(input, trimmed);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.focus();
-        try {
-          input.setSelectionRange(trimmed.length, trimmed.length);
-        } catch (_) {}
-        return;
-      }
-      if (tries < maxTries) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    return inputs.length === 1 ? inputs[0] : null;
   };
-  const triggerMintlifySearch = () => openSearchWithQuery("");
 
-  /* ---- Position + mask the Mintlify built-in search dialog.
-     Mintlify renders it via a portal at <body>: a fixed full-screen
-     scroll-container (the dialog's parent) > the actual panel, plus a sibling
-     mask. We tag the container (.dt-search-portal) to pin the panel to the
-     upper third, tag the mask (.dt-search-backdrop) to recolour it per theme,
-     and add body.dt-search-open to drop the custom landing header below
-     Mintlify's z-40 mask (its default z-50 otherwise floats bright above it),
-     so the header stays visible but gets dimmed like the rest of the page.
-     Selectors stay off Mintlify's internal Tailwind classes so they survive
-     its DOM churn.
-
-     A MutationObserver unifies all open paths (hero button / hot tag / ⌘K /
-     Ctrl+K / ?q= deep-link): on mount we position, mask, focus the input and
-     lock body scroll; all restored on unmount. */
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const id = "dt-home-search-overrides";
-    let styleEl = document.getElementById(id);
-    if (!styleEl) {
-      styleEl = document.createElement("style");
-      styleEl.id = id;
-      styleEl.textContent = `
-        /* Pin the panel to the upper third (~30% from top), not dead-centre
-           which sits too low. flex-start + padding-top keeps tall result
-           lists scrollable inside the container instead of clipping. */
-        .dt-search-portal {
-          display: flex !important;
-          align-items: flex-start !important;
-          justify-content: center !important;
-          padding-top: 16vh !important;
-        }
-        /* Flex layout shrinks the panel to its content; restore the full
-           width so the input matches the doc-page search box (panel keeps its
-           own max-width:640px, so this stays responsive on mobile). */
-        .dt-search-portal > [role="dialog"] {
-          width: 100% !important;
-        }
-        /* Recolour Mintlify's mask: its default 0.4 black is too faint in light
-           mode and gives too little contrast for the panel in dark mode. */
-        .dt-search-backdrop {
-          background-color: rgba(2, 6, 23, 0.72) !important;
-        }
-        html.dark .dt-search-backdrop {
-          background-color: rgba(0, 0, 0, 0.82) !important;
-        }
-        body.dt-search-open .dt-home-header {
-          z-index: 0 !important;
-        }
-      `;
-      document.head.appendChild(styleEl);
+  const triggerSearch = (adoc) => {
+    const buttons = Array.from(document.querySelectorAll(adoc ? adocTrigger : mintTrigger))
+      .filter((el) => !el.disabled);
+    const button = buttons.find((el) => el.getBoundingClientRect().width > 0) || buttons[0];
+    if (button) {
+      button.click();
+      return;
     }
+    const mac = /mac/i.test(navigator.platform);
+    window.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "k", code: "KeyK", metaKey: mac, ctrlKey: !mac, bubbles: true,
+    }));
+  };
 
-    const isSearchDialog = (node) =>
-      node && node.nodeType === 1 &&
-      typeof node.matches === "function" &&
-      node.matches('[role="dialog"]') &&
-      !!node.querySelector("input");
+  const openSearchWithQuery = (query) => {
+    if (typeof document === "undefined" || searchFrame.current) return;
+    const adoc = isAdoc();
+    if (!searchInput(adoc)) triggerSearch(adoc);
 
-    const findSearchDialog = (root) => {
-      if (isSearchDialog(root)) return root;
-      if (root && root.nodeType === 1 && typeof root.querySelector === "function") {
-        const inner = root.querySelector('[role="dialog"]');
-        if (inner && inner.querySelector("input")) return inner;
-      }
-      return null;
-    };
-
-    const onOpen = (dialog) => {
-      // 统一可见性守卫：新版 Mintlify 在 SSR / SPA 切换后会常驻一个
-      // display:none 的隐藏搜索 dialog（带 input），MutationObserver 的
-      // addedNodes 分支会命中它。若不检查可见性，会误触发 onOpen →
-      // body.dt-search-open 残留 → header 被压到 z-index:0，语言/菜单
-      // 下拉被下方内容盖住。只有真实打开的 dialog（display 非 none、
-      // 有实际宽高）才继续。
-      if (!dialog || dialog.nodeType !== 1) return;
-      const cs = getComputedStyle(dialog);
-      if (
-        cs.display === "none" ||
-        cs.visibility === "hidden" ||
-        dialog.getBoundingClientRect().width === 0
-      ) {
+    // 等待原生弹窗挂载，使用原型 setter 通知 React。找不到目标时不向其他表单填词。
+    const term = (query || "").trim();
+    const deadline = Date.now() + 1500;
+    const tick = () => {
+      const input = searchInput(adoc);
+      if (!input && Date.now() < deadline) {
+        searchFrame.current = requestAnimationFrame(tick);
         return;
       }
-      const container = dialog.parentElement;
-      if (container) {
-        container.classList.add("dt-search-portal");
-        // The mask is a sibling of the container: the portal child with a
-        // non-transparent background. Tag it so our CSS can recolour it.
-        const portalRoot = container.parentElement;
-        if (portalRoot) {
-          for (const c of portalRoot.children) {
-            if (c === container) continue;
-            const bg = getComputedStyle(c).backgroundColor;
-            if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
-              c.classList.add("dt-search-backdrop");
-              break;
-            }
-          }
-        }
+      searchFrame.current = 0;
+      if (!input) return;
+      if (term && input.value !== term) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+        setter.call(input, term);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      document.body.classList.add("dt-search-open");
-      document.body.style.overflow = "hidden";
-      const focusInput = () => {
-        const input =
-          document.querySelector("#search-input") ||
-          dialog.querySelector('input[role="combobox"], input');
-        if (input && document.activeElement !== input) input.focus();
-      };
-      focusInput();
-      requestAnimationFrame(focusInput);
+      input.focus();
     };
-    const onClose = () => {
+    searchFrame.current = requestAnimationFrame(tick);
+  };
+
+  // 只给 Mintlify 搜索弹窗调整遮罩和定位。阿里云自行管理滚动、焦点和层级。
+  useEffect(() => {
+    if (typeof document === "undefined" || isAdoc()) return;
+    let active = null;
+    const releaseDialog = () => {
+      if (!active) return;
+      active.container.classList.remove("dt-search-portal");
+      active.mask?.classList.remove("dt-search-backdrop");
       document.body.classList.remove("dt-search-open");
-      document.body.style.overflow = "";
-      document
-        .querySelectorAll(".dt-search-portal")
-        .forEach((el) => el.classList.remove("dt-search-portal"));
-      document
-        .querySelectorAll(".dt-search-backdrop")
-        .forEach((el) => el.classList.remove("dt-search-backdrop"));
+      active = null;
     };
-
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        for (const node of m.addedNodes) {
-          const d = findSearchDialog(node);
-          if (d) onOpen(d);
-        }
-        for (const node of m.removedNodes) {
-          const d = findSearchDialog(node);
-          if (d) onClose();
-        }
-      }
+    const syncDialog = () => {
+      const input = searchInput(false);
+      if (input === (active?.input || null)) return;
+      releaseDialog();
+      const container = input?.closest('[role="dialog"]')?.parentElement;
+      if (!container || container === document.body) return;
+      const siblings = Array.from(container.parentElement?.children || []);
+      const mask = siblings.find((el) => {
+        if (el === container) return false;
+        const bg = getComputedStyle(el).backgroundColor;
+        return bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent";
+      });
+      active = { input, container, mask };
+      container.classList.add("dt-search-portal");
+      mask?.classList.add("dt-search-backdrop");
+      document.body.classList.add("dt-search-open");
+      input.focus();
+    };
+    const observer = new MutationObserver(syncDialog);
+    observer.observe(document.body, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ["hidden", "aria-hidden", "inert", "data-open", "data-closed"],
     });
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    // 初始时若已存在搜索 dialog（如深链 ?q= 打开），直接交给 onOpen 的
-    // 可见性守卫判断——新版 Mintlify 常驻一个 display:none 的隐藏 dialog，
-    // 守卫会拦住它，只对真实可见的 dialog 生效。
-    const existing = document.querySelector('[role="dialog"]');
-    if (existing && existing.querySelector("input")) onOpen(existing);
-
+    syncDialog();
     return () => {
       observer.disconnect();
-      onClose();
-      const found = document.getElementById(id);
-      if (found) found.remove();
+      releaseDialog();
     };
   }, []);
 
-  /* ---- SEO: ?q= deep-link handler ----
-     Closes the loop for the schema.org SearchAction urlTemplate. When the
-     Google sitelinks search box (or any external link with ?q=foo) lands
-     here, auto-open the built-in search dialog prefilled with the query. */
+  // Mintlify 的自定义首页不在导航中，非英语搜索有时会被默认的 en 过滤掉。
+  const searchOptions = (input, init, target) => {
+    if (!init || typeof init.body !== "string") return init;
+    const method = init.method || input?.method;
+    if (method?.toUpperCase() !== "POST") return init;
+    const url = new URL(input?.url || input, location.origin);
+    const hosted = url.origin === "https://leaves.mintlify.com" &&
+      /^\/api\/search\/[^/]+\/?$/.test(url.pathname);
+    const local = url.origin === location.origin &&
+      /^\/_mintlify\/api-public\/search\/[^/]+\/?$/.test(url.pathname);
+    if (!hosted && !local) return init;
+    const payload = JSON.parse(init.body);
+    const language = payload?.filters?.language;
+    if (typeof language !== "string" || language === target) return init;
+    return {
+      ...init,
+      body: JSON.stringify({ ...payload, filters: { ...payload.filters, language: target } }),
+    };
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const target = lang || "en";
+    if (document.documentElement.lang !== target) document.documentElement.lang = target;
+    if (isAdoc() || !document.querySelector(mintTrigger)) return;
+    // 马来语在 docs.json 中借用 uz 建索引，仅 Mintlify 的查询过滤器使用这个值。
+    const indexLanguage = target === "ms" ? "uz" : target;
+    const originalFetch = window.fetch;
+    let active = true;
+    const localizedFetch = function (input, init) {
+      let options = init;
+      try {
+        if (active) options = searchOptions(input, init, indexLanguage);
+      } catch (_) {
+        // 不认识的请求原样透传。
+      }
+      return originalFetch.call(this, input, options);
+    };
+    window.fetch = localizedFetch;
+    return () => {
+      active = false;
+      if (window.fetch === localizedFetch) window.fetch = originalFetch;
+    };
+  }, [lang]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) openSearchWithQuery(q);
-  }, []);
-
-
-  /* ---- Search language filter repair ----
-     落地页是 mode: "custom" 且不在 docs.json 的 navigation 里注册（index.mdx
-     全站 0 处注册），Mintlify 的 NavigationContext 推不出它的语言，于是
-     selectedLocale 回落成默认的 "en"。useSearch 把这个值原样塞进请求体的
-     filters.language，而服务端是硬过滤：
-
-       POST leaves.mintlify.com/api/search/<subdomain>            （线上）
-       POST /_mintlify/api-public/search/<subdomain>              （本地 mint dev）
-       {"query":"宜搭","filters":{"language":"en"}}   -> Results: 0
-       {"query":"宜搭","filters":{"language":"zh"}}   -> 正常返回
-
-     两个端点的路径前缀不同，URL 判定必须用 /search/ 这一小段——只认
-     /api/search/ 会漏掉本地那条，线上对本地都验不出问题。
-
-     结果就是中文/日文/印尼文/马来文首页的中文关键词一律搜不到，文档页却正常
-     （文档页路径在 language 字典里，能推对）。同源的另一个症状是
-     document.documentElement.lang 也停在 "en"，本 effect 一并修掉。
-
-     拿不到 Mintlify 的 setSelectedLocale，也不该改它的内部状态，所以在首页
-     生命周期内薄包装 window.fetch，只改带 filters.language 的搜索请求体。
-     范围仅限本组件挂载期间，卸载时还原。语言取本页显式传入的 lang prop ——
-     比从 location.pathname 反推更可靠（/zh/index 与 /zh/... 前缀都在，但
-     prop 是构建期就确定的）。 */
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const target = lang || "en";
-
-    if (document.documentElement.lang !== target) {
-      document.documentElement.lang = target;
-    }
-
-    const originalFetch = window.fetch;
-    window.fetch = function (input, init) {
-      try {
-        const url = typeof input === "string" ? input : input && input.url;
-        if (
-          typeof url === "string" &&
-          url.indexOf("/search/") !== -1 &&
-          init &&
-          typeof init.body === "string"
-        ) {
-          const payload = JSON.parse(init.body);
-          if (payload && payload.filters && payload.filters.language !== target) {
-            init = {
-              ...init,
-              body: JSON.stringify({
-                ...payload,
-                filters: { ...payload.filters, language: target },
-              }),
-            };
-          }
-        }
-      } catch (_) {
-        /* 解析失败就按原样放行，绝不因为修复本身打断搜索 */
-      }
-      return originalFetch.call(this, input, init);
-    };
-
     return () => {
-      window.fetch = originalFetch;
+      cancelAnimationFrame(searchFrame.current);
+      searchFrame.current = 0;
     };
   }, [lang]);
-
 
   /* ---- Top-gap fallback for WebViews without CSS :has() ----
      style.css zeroes the Mintlify content-wrapper padding-top (reserved for
@@ -522,7 +388,7 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
   /* ---- SearchBar ----
      Hero search bar. Local `val` state holds the typed text. Submission
      (Enter / search button click) calls openSearchWithQuery(val) which
-     opens the Mintlify built-in dialog and prefills the query. Hot tags
+     opens the native search dialog and prefills the query. Hot tags
      do the same. */
   const SearchBar = () => {
     const [val, setVal] = useState("");
@@ -553,7 +419,7 @@ export const Home = ({ t, cats, arts, hot, notice, lang = "en" }) => {
             placeholder={t.ph}
             onChange={(e) => setVal(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 submit();
               }
