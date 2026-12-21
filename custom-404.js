@@ -1,7 +1,7 @@
 /* ============================================================
    DingTalk Help Center — 404 enhancements
-   - Loaded site-wide by Mintlify (auto-includes any root .js;
-     runs on every page after it is interactive).
+   - Mintlify includes its own recommendations and navigation.
+     The standalone 404 on Alibaba Cloud only offers a home link.
    - Scoped to the 404 page ONLY (never the .dt-home landing pages,
      which are also custom mode, nor normal doc pages), re-evaluated
      on SPA route changes so nothing leaks across pages:
@@ -11,12 +11,12 @@
        2. Expand the framing sentence in #error-description (locale-aware).
           The recommended links themselves are Mintlify's own native
           suggestions, left untouched.
-       3. Localize the chrome on a zh/ja/id 404. Mintlify renders the 404
-          in the DEFAULT (English) locale regardless of the /zh//ja//id/ URL
+       3. Localize the chrome on a zh/ja/id/ms 404. Mintlify renders the 404
+          in the DEFAULT (English) locale regardless of the URL
           prefix, so the navbar tabs, the language selector, the product
           menu and the "Page Not Found" title all come out English on a
           localized URL. Rewrite those labels to the current locale, and
-          route navbar-tab clicks to the /zh//ja//id/-prefixed page so a
+          route navbar-tab clicks to the locale-prefixed page so a
           localized tab never lands on an English doc. (Recommendation
           links stay Mintlify-native English by design.)
    ============================================================ */
@@ -35,7 +35,17 @@
   };
 
   // Localized "Page Not Found" title.
-  var HEADING = { zh: "页面未找到", ja: "ページが見つかりません", id: "Halaman tidak ditemukan", ms: "Halaman tidak ditemui" };
+  var HEADING = { en: "Page Not Found", zh: "页面未找到", ja: "ページが見つかりません", id: "Halaman tidak ditemukan", ms: "Halaman tidak ditemui" };
+  var CLOUD_COPY = {
+    en: { message: "This page doesn't exist or has moved. Check the link or return to the help center.", home: "Back to Home" },
+    zh: { message: "该页面不存在或已移动。请检查链接，或返回帮助中心首页。", home: "返回首页" },
+    ja: { message: "ページが存在しないか、移動した可能性があります。リンクを確認するか、ヘルプセンターのホームに戻ってください。", home: "ホームに戻る" },
+    id: { message: "Halaman ini tidak ada atau telah dipindahkan. Periksa tautan atau kembali ke beranda Pusat Bantuan.", home: "Kembali ke beranda" },
+    ms: { message: "Halaman ini tidak wujud atau telah dipindahkan. Semak pautan atau kembali ke laman utama Pusat Bantuan.", home: "Kembali ke laman utama" },
+  };
+  var cloudHome = null;
+  // A cached SPA card can reappear with the localized href already in place.
+  var localizedHomes = new WeakMap();
 
   // Navbar label overrides, keyed by the English text Mintlify renders.
   // Covers the 11 Help Docs product tabs + the 3 Developer Docs tabs +
@@ -84,12 +94,11 @@
     return "en";
   }
 
-  // The 404 page always shows a big language-independent "404" number
+  // The Mintlify 404 page shows a big language-independent "404" number
   // inside <main>; landing pages carry .dt-home; doc pages are not in
   // custom mode. Require all three signals to avoid false positives.
-  function is404() {
+  function isMint404() {
     if (document.querySelector(".dt-home")) return false;
-    if (document.documentElement.getAttribute("data-page-mode") !== "custom") return false;
     var main = document.querySelector("main");
     if (!main) return false;
     var nodes = main.querySelectorAll("*");
@@ -98,6 +107,44 @@
       if (el.children.length === 0 && el.textContent.trim() === "404") return true;
     }
     return false;
+  }
+
+  function homePath(lang) {
+    return lang === "en" ? "/" : "/" + lang + "/index";
+  }
+
+  // Normal articles also use mode "none". Require the full standalone
+  // error card and only touch its own home link, never the /llms.txt link.
+  function localizeCloud404(lang) {
+    if (document.getElementById("adoc-layout") || document.querySelector(".adoc-shell, .dt-home, main, article")) return null;
+    var titles = document.querySelectorAll("body > div > div > div:first-child + h1");
+    if (titles.length !== 1) return null;
+    var title = titles[0];
+    var parts = title.parentElement.children;
+    if (parts.length !== 4 || parts[0].children.length || parts[0].textContent.trim() !== "404") return null;
+    var description = parts[2];
+    if (title.children.length || description.tagName !== "P" || description.children.length) return null;
+    var link = parts[3].querySelector(":scope > a[href]:only-child");
+    if (!link) return null;
+    var original = link.getAttribute("href");
+    if (original !== "/" && original !== localizedHomes.get(link)) return null;
+
+    var walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+    var label;
+    while ((label = walker.nextNode())) {
+      if (label.nodeValue.trim() && !label.parentElement.closest("svg")) break;
+    }
+    if (!label) return null;
+    var copy = CLOUD_COPY[lang];
+    var href = homePath(lang);
+    if (title.textContent !== HEADING[lang]) title.textContent = HEADING[lang];
+    if (description.textContent !== copy.message) description.textContent = copy.message;
+    if (label.nodeValue !== copy.home) label.nodeValue = copy.home;
+    if (original !== href) {
+      link.setAttribute("href", href);
+      localizedHomes.set(link, href);
+    }
+    return link;
   }
 
   // Swap ONLY the framing sentence — the first text node in
@@ -151,17 +198,23 @@
     }
   }
 
-  // Capture-phase click router: on a localized 404, a navbar product-tab
-  // link points at the English slug (/im/...); send it to the localized
-  // page instead so the Chinese/Japanese label and destination agree.
-  // Scoped hard to #navbar tabs, so recommendation links and normal
-  // pages keep Mintlify's native behaviour.
-  function onTabClick(e) {
-    if (!document.documentElement.classList.contains(CLS)) return;
+  // Both routers can retain the original English destination after the
+  // href changes. Let embed-mode.js carry the share flag on its own.
+  function on404Click(e) {
+    if (!cloudHome && !document.documentElement.classList.contains(CLS)) return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var lang = detectLang();
     if (lang === "en") return;
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
-    if (!a || !a.closest("#navbar")) return;
+    if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
+    if (cloudHome) {
+      if (a !== cloudHome || document.documentElement.classList.contains("dt-embed")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      location.assign(homePath(lang));
+      return;
+    }
+    if (!a.closest("#navbar")) return;
     var url;
     try {
       url = new URL(a.getAttribute("href"), location.origin);
@@ -177,7 +230,9 @@
   }
 
   function sync() {
-    var on = is404();
+    var mode = document.documentElement.getAttribute("data-page-mode");
+    cloudHome = mode === "none" ? localizeCloud404(detectLang()) : null;
+    var on = mode === "custom" && isMint404();
     var has = document.documentElement.classList.contains(CLS);
     if (on) {
       if (!has) document.documentElement.classList.add(CLS);
@@ -210,10 +265,10 @@
     };
   });
   window.addEventListener("popstate", schedule);
-  document.addEventListener("click", onTabClick, true);
+  document.addEventListener("click", on404Click, true);
 
   var obs = new MutationObserver(schedule);
-  obs.observe(document.body, { childList: true, subtree: true });
+  obs.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
   sync();
 })();
