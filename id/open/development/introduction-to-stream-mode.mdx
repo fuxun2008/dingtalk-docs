@@ -55,37 +55,52 @@ Sisi klien menerima callback untuk Kartu yang bersangkutan segera setelah dimula
 
 ### **Java**
 
+<Note>
+  Untuk menghubungkan aplikasi DingTalk versi internasional ke lingkungan produksi internasional, panggil `.oversea()` setelah `.custom()` dan sebelum `.credential(...)`. SDK akan mengirim permintaan koneksi ke `https://api.dingtalk.io`. Tanpa panggilan ini, SDK menggunakan `https://api.dingtalk.com` secara default.
+
+  Lihat [contoh langganan peristiwa dengan Java](/id/open/development/develop-stream-mode-push-server#stream-java).
+</Note>
+
 - #### **Lingkungan Runtime**
 
   JDK 1.8 atau versi lebih baru.
 - #### **Instal Java SDK**
 
-  Tambahkan dependensi ke file `pom.xml` proyek Anda atau unduh paket JAR yang bersangkutan. Anda dapat melihat dan mengunduh versi SDK terbaru [di sini](https://s01.oss.sonatype.org/?spm=ding_open_doc.document.0.0.27fc4169or3Sre#nexus-search;quick~dingtalk-stream).
+  Gunakan versi `app-stream-client` yang mendukung `.oversea()`. Contoh ini menggunakan versi beta <a href="https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client/1.3.14-beta.1" target="_blank" rel="noopener noreferrer">1.3.14-beta.1 di Maven Central</a>. Tambahkan dependensi berikut ke `pom.xml`.
 
-  ```
+  ```xml
   <dependency>
     <groupId>com.dingtalk.open</groupId>
-    <artifactId>dingtalk-stream</artifactId>
-    <version>{sdk-version}</version>
+    <artifactId>app-stream-client</artifactId>
+    <version>1.3.14-beta.1</version>
   </dependency>
   ```
 - #### **Contoh Kode**
 
+  Atur variabel lingkungan `DINGTALK_CLIENT_ID` dan `DINGTALK_CLIENT_SECRET` masing-masing ke Client ID dan Client Secret aplikasi internasional Anda. Jalankan setiap contoh secara terpisah.
+
   **Callback Bot**
 
-  ```
-  public static void main(String[] args) throws Exception {
-          OpenDingTalkStreamClientBuilder
-                  .custom()
-                  .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                  // Daftarkan listener bot
-                  .registerCallbackListener("${topic}", robotMessage -> {
-                      log.info("receive robotMessage, {}", robotMessage);
-                      // Tangani callback bot sesuai kebutuhan bisnis Anda
-                      return new JSONObject();
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import java.util.Collections;
 
-                  })
-                  .build().start();
+  public class StreamBot {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+          OpenDingTalkStreamClientBuilder
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerCallbackListener("/v1.0/im/bot/messages/get", botMessage -> {
+                  // Proses pesan Bot di sini.
+                  return Collections.emptyMap();
+              })
+              .build().start();
+      }
   }
   ```
 
@@ -101,34 +116,31 @@ Sisi klien menerima callback untuk Kartu yang bersangkutan segera setelah dimula
 
   **Callback Langganan Peristiwa**
 
-  ```
-  public static void main(String[] args) {
-    OpenDingTalkStreamClientBuilder
-      .custom()
-      .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-      // Daftarkan listener peristiwa
-      .registerAllEventListener(new GenericEventListener() {
-        public EventAckStatus onEvent(GenericOpenDingTalkEvent event) {
-          try {
-            // ID peristiwa yang unik
-            String eventId = event.getEventId();
-            // Tipe peristiwa
-            String eventType = event.getEventType();
-            // Waktu pembuatan peristiwa
-            Long bornTime = event.getEventBornTime();
-            // Ambil body peristiwa
-            JSONObject bizData = event.getData();
-            // Proses peristiwa
-            process(bizData);
-            // Konsumsi berhasil
-            return EventAckStatus.SUCCESS;
-          } catch (Exception e) {
-            // Konsumsi gagal
-            return EventAckStatus.LATER;
-          }
-        }
-      })
-      .build().start();
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import com.dingtalk.open.app.stream.protocol.event.EventAckStatus;
+
+  public class StreamEvents {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+          OpenDingTalkStreamClientBuilder
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerAllEventListener(event -> {
+                  try {
+                      // Proses data dari event.getData() sebelum mengonfirmasi penerimaan.
+                      System.out.println(event.getEventType());
+                      return EventAckStatus.SUCCESS;
+                  } catch (Exception e) {
+                      return EventAckStatus.LATER;
+                  }
+              })
+              .build().start();
+      }
   }
   ```
 
@@ -143,22 +155,26 @@ Sisi klien menerima callback untuk Kartu yang bersangkutan segera setelah dimula
 
   **Callback kartu**
 
-  ```
-  public static void main(String[] args) throws Exception {
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import java.util.Collections;
+
+  public class StreamCard {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
           OpenDingTalkStreamClientBuilder
-                  .custom()
-                  .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                  // Daftarkan listener callback kartu
-                  .registerCallbackListener("/v1.0/card/instances/callback", callbackData -> {
-                      log.info("receive call back request, {}", callbackData);
-                      // your code is here
-
-                      // Perbarui konten kartu sesuai kebutuhan bisnis Anda dan kembalikan respons
-                      CardCallbackResponse resp = new CardCallbackResponse();
-                      return resp;
-
-                  })
-                  .build().start();
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerCallbackListener("/v1.0/card/instances/callback", cardData -> {
+                  // Jika perlu, kembalikan pembaruan kartu di sini.
+                  return Collections.emptyMap();
+              })
+              .build().start();
+      }
   }
   ```
 

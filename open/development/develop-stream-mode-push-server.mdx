@@ -9,51 +9,64 @@ To develop a push service for event subscriptions, you can choose one of three p
 
 <Tabs>
   <Tab title="Java">
+    <div id="stream-java" style={{ scrollMarginTop: "15rem" }} />
+    <Note>
+      For DingTalk international apps in production, call `.oversea()` after `.custom()` and before `.credential(...)`. This sends the connection request to `https://api.dingtalk.io`. Without it, the SDK uses `https://api.dingtalk.com`.
+    </Note>
+
     <Steps>
       <Step title="Prerequisites">
         - A runtime environment with public network access.
         - JDK 1.8 or later.
       </Step>
       <Step title="Install the SDK">
-        Add the dependency to your project's `pom.xml` file or download the corresponding JAR package. You can view and download the latest SDK version on [Maven Central](https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client){target="_blank"}.
+        Use a version of `app-stream-client` that supports `.oversea()`. The examples use the beta release <a href="https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client/1.3.14-beta.1" target="_blank" rel="noopener noreferrer">1.3.14-beta.1 on Maven Central</a>. Add this dependency to `pom.xml`.
 
         ```xml
         <dependency>
           <groupId>com.dingtalk.open</groupId>
           <artifactId>app-stream-client</artifactId>
-          <version>{sdk-version}</version>
+          <version>1.3.14-beta.1</version>
         </dependency>
         ```
       </Step>
       <Step title="Server-Side Integration">
+        Set `DINGTALK_CLIENT_ID` and `DINGTALK_CLIENT_SECRET` to the Client ID and Client Secret of your international app. Run each example separately.
+
         | Parameter | Description |
         | --- | --- |
-        | `${clientId}` | The unique identity of a DingTalk internal app or a third-party enterprise app. For details, see [Client ID/Client Secret](/open/dingstart/basic-concepts-beta). Client ID corresponds to the AppKey/SuiteKey of legacy apps. |
-        | `${clientSecret}` | The call secret of a DingTalk internal app or a third-party enterprise app. For details, see [Client ID/Client Secret](/open/dingstart/basic-concepts-beta). Client Secret corresponds to the AppSecret/SuiteSecret of legacy apps. |
+        | `clientId` | The unique identity of a DingTalk internal app or a third-party enterprise app. For details, see [Client ID/Client Secret](/open/dingstart/basic-concepts-beta). Client ID corresponds to the AppKey/SuiteKey of legacy apps. |
+        | `clientSecret` | The call secret of a DingTalk internal app or a third-party enterprise app. For details, see [Client ID/Client Secret](/open/dingstart/basic-concepts-beta). Client Secret corresponds to the AppSecret/SuiteSecret of legacy apps. |
 
         ```java
-        public static void main(String[] args) {
-          OpenDingTalkStreamClientBuilder
-            .custom()
-            .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-            //Register the event listener
-            .registerAllEventListener(new GenericEventListener() {
-              public EventAckStatus onEvent(GenericOpenDingTalkEvent event) {
-                try {
-                  //Unique event ID
-                  String eventId = event.getEventId();
-                  //Event type
-                  String eventType = event.getEventType();
-                  //Event creation time
-                  Long bornTime = event.getEventBornTime();
-                  //Get the event body
-                  JSONObject bizData = event.getData();
-                  //Process the event
-                  process(bizData);
-                  //Consumed successfully
-                  return EventAckStatus.SUCCESS;
-                } catch (Exception e) {
+        import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+        import com.dingtalk.open.app.api.security.AuthClientCredential;
+        import com.dingtalk.open.app.stream.protocol.event.EventAckStatus;
+
+        public class StreamEvents {
+            public static void main(String[] args) throws Exception {
+                String clientId = System.getenv("DINGTALK_CLIENT_ID");
+                String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+                OpenDingTalkStreamClientBuilder
+                    .custom()
+                    .oversea()
+                    .credential(new AuthClientCredential(clientId, clientSecret))
+                    .registerAllEventListener(event -> {
+                        try {
+                            // Process event.getData() here before acknowledging the event.
+                            System.out.println(event.getEventType());
+                            return EventAckStatus.SUCCESS;
+                        } catch (Exception e) {
+                            return EventAckStatus.LATER;
+                        }
+                    })
+                    .build().start();
+            }
+        }
         ```
+
+        Enable Stream mode and subscribe to an event in your test app. Run `StreamEvents`, then trigger the event and check that its type appears in the console. In production, return `SUCCESS` only after processing the event. Return `LATER` if processing fails and should be retried.
       </Step>
     </Steps>
 
@@ -64,18 +77,25 @@ To develop a push service for event subscriptions, you can choose one of three p
     **Bot Callback**
 
     ```java
-    public static void main(String[] args) throws Exception {
-      OpenDingTalkStreamClientBuilder
-        .custom()
-        .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-        //Register the Bot listener
-        .registerCallbackListener("${topic}", robotMessage -> {
-          log.info("receive robotMessage, {}", robotMessage);
-          //Process the Bot callback based on your business needs
-          return new JSONObject();
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
 
-        })
-        .build().start();
+    public class StreamBot {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+            OpenDingTalkStreamClientBuilder
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/im/bot/messages/get", botMessage -> {
+                    // Handle the Bot message here.
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -90,21 +110,25 @@ To develop a push service for event subscriptions, you can choose one of three p
     For details, see Interactive Card - Event Callback.
 
     ```java
-    public static void main(String[] args) throws Exception {
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
+
+    public class StreamCard {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
             OpenDingTalkStreamClientBuilder
-                    .custom()
-                    .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                    //Register the Card callback listener
-                    .registerCallbackListener("/v1.0/card/instances/callback", callbackData -> {
-                        log.info("receive call back request, {}", callbackData);
-                        //your code is here
-
-                        //Change the card content and return a response based on your business needs
-                        CardCallbackResponse resp = new CardCallbackResponse();
-                        return resp;
-
-                    })
-                    .build().start();
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/card/instances/callback", cardData -> {
+                    // Return the card update here if needed.
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -201,7 +225,7 @@ To develop a push service for event subscriptions, you can choose one of three p
   <Card title="Node.js SDK and Sample Code" icon="node-js" href="https://github.com/open-dingtalk/dingtalk-stream-sdk-nodejs" />
 </CardGroup>
 
-If you run into any issues during the process, you can submit feedback and discuss them through [Technical Support](https://open.dingtalk.com/document/services/ngliko){target="_blank"}.
+If you run into any issues during the process, you can submit feedback and discuss them through <a href="https://open.dingtalk.com/document/services/ngliko" target="_blank" rel="noopener noreferrer">Technical Support</a>.
 
 ### Error Codes
 
@@ -209,7 +233,7 @@ When receiving an event returns the following error code, resolve it according t
 
 | Error Code (errCode) | Error Message (errMsg) | Description | Solution |
 | --- | --- | --- | --- |
-| 20001 | Affected by exceeding the call quota, your message service is currently suspended. Contact your organization administrator to handle this. An `errMsg` field is added to the received message to display the error message. | The received message has no content and no `text` or `content` field. Log in to the [Developer Console](https://open-dev.dingtalk.com/){target="_blank"} to view the call quota. | Upgrade to DingTalk Professional Edition or purchase an add-on package. |
+| 20001 | Affected by exceeding the call quota, your message service is currently suspended. Contact your organization administrator to handle this. An `errMsg` field is added to the received message to display the error message. | The received message has no content and no `text` or `content` field. Log in to the <a href="https://open-dev.dingtalk.com/" target="_blank" rel="noopener noreferrer">Developer Console</a> to view the call quota. | Upgrade to DingTalk Professional Edition or purchase an add-on package. |
 
 ### FAQ
 
@@ -254,7 +278,7 @@ When receiving an event returns the following error code, resolve it according t
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    For more languages, see [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}.
+    For more languages, see <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>.
   </Step>
   <Step title="Write the HTTP Push Server Code">
     **Receive event messages**
@@ -352,7 +376,7 @@ Your HTTP push server is now developed. You can follow the [Configure HTTP Push 
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    For more languages, see [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}.
+    For more languages, see <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>.
   </Step>
   <Step title="Write the SyncHTTP Push Server Code">
     **Receive event messages**
