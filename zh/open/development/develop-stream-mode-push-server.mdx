@@ -9,51 +9,64 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
 
 <Tabs>
   <Tab title="Java">
+    <div id="stream-java" style={{ scrollMarginTop: "15rem" }} />
+    <Note>
+      连接国际版生产环境时，请在 `.custom()` 之后、`.credential(...)` 之前调用 `.oversea()`。SDK 会向 `https://api.dingtalk.io` 发起连接请求。若省略这一步，SDK 默认请求国内服务 `https://api.dingtalk.com`。
+    </Note>
+
     <Steps>
       <Step title="前提条件">
         - 拥有访问公网的运行环境。
         - JDK 1.8 及以上。
       </Step>
       <Step title="安装 SDK">
-        添加依赖项到工程的 `pom.xml` 文件或下载对应的 jar 包，最新的 SDK 版本可以在 [Maven central](https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client){target="_blank"} 查看和下载。
+        请使用支持 `.oversea()` 的 `app-stream-client` 版本。示例使用 <a href="https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client/1.3.14-beta.1" target="_blank" rel="noopener noreferrer">Maven Central 上的 1.3.14-beta.1</a>（测试版）。在 `pom.xml` 中添加以下依赖。
 
         ```xml
         <dependency>
           <groupId>com.dingtalk.open</groupId>
           <artifactId>app-stream-client</artifactId>
-          <version>{sdk-version}</version>
+          <version>1.3.14-beta.1</version>
         </dependency>
         ```
       </Step>
       <Step title="服务端接入">
+        将环境变量 `DINGTALK_CLIENT_ID` 和 `DINGTALK_CLIENT_SECRET` 分别设置为国际版应用的 Client ID 和 Client Secret。请单独运行每个示例。
+
         | 配置项 | 描述 |
         | --- | --- |
-        | `${clientId}` | 钉钉企业内部应用和钉钉第三方企业应用的唯一身份标识。详情参见 [Client ID/Client Secret](/zh/open/dingstart/basic-concepts-beta)。Client ID 对应旧版应用的 AppKey/SuiteKey。 |
-        | `${clientSecret}` | 钉钉企业内部应用和钉钉第三方企业应用的调用密钥，详情参见 [Client ID/Client Secret](/zh/open/dingstart/basic-concepts-beta)。Client Secret 对应旧版应用的 AppSecret/SuiteSecret。 |
+        | `clientId` | 钉钉企业内部应用和钉钉第三方企业应用的唯一身份标识。详情参见 [Client ID/Client Secret](/zh/open/dingstart/basic-concepts-beta)。Client ID 对应旧版应用的 AppKey/SuiteKey。 |
+        | `clientSecret` | 钉钉企业内部应用和钉钉第三方企业应用的调用密钥，详情参见 [Client ID/Client Secret](/zh/open/dingstart/basic-concepts-beta)。Client Secret 对应旧版应用的 AppSecret/SuiteSecret。 |
 
         ```java
-        public static void main(String[] args) {
-          OpenDingTalkStreamClientBuilder
-            .custom()
-            .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-            //注册事件监听
-            .registerAllEventListener(new GenericEventListener() {
-              public EventAckStatus onEvent(GenericOpenDingTalkEvent event) {
-                try {
-                  //事件唯一Id
-                  String eventId = event.getEventId();
-                  //事件类型
-                  String eventType = event.getEventType();
-                  //事件产生时间
-                  Long bornTime = event.getEventBornTime();
-                  //获取事件体
-                  JSONObject bizData = event.getData();
-                  //处理事件
-                  process(bizData);
-                  //消费成功
-                  return EventAckStatus.SUCCESS;
-                } catch (Exception e) {
+        import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+        import com.dingtalk.open.app.api.security.AuthClientCredential;
+        import com.dingtalk.open.app.stream.protocol.event.EventAckStatus;
+
+        public class StreamEvents {
+            public static void main(String[] args) throws Exception {
+                String clientId = System.getenv("DINGTALK_CLIENT_ID");
+                String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+                OpenDingTalkStreamClientBuilder
+                    .custom()
+                    .oversea()
+                    .credential(new AuthClientCredential(clientId, clientSecret))
+                    .registerAllEventListener(event -> {
+                        try {
+                            // 在确认消费成功前处理 event.getData() 中的业务数据。
+                            System.out.println(event.getEventType());
+                            return EventAckStatus.SUCCESS;
+                        } catch (Exception e) {
+                            return EventAckStatus.LATER;
+                        }
+                    })
+                    .build().start();
+            }
+        }
         ```
+
+        在测试应用中启用 Stream 模式并订阅事件。运行 `StreamEvents` 后触发该事件，检查控制台是否输出对应的事件类型。接入实际业务时，请在处理成功后再返回 `SUCCESS`。处理失败且需要重试时，返回 `LATER`。
       </Step>
     </Steps>
 
@@ -64,18 +77,25 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
     **机器人回调**
 
     ```java
-    public static void main(String[] args) throws Exception {
-      OpenDingTalkStreamClientBuilder
-        .custom()
-        .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-        //注册机器人监听器
-        .registerCallbackListener("${topic}", robotMessage -> {
-          log.info("receive robotMessage, {}", robotMessage);
-          //开发者根据自身业务需求，处理机器人回调
-          return new JSONObject();
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
 
-        })
-        .build().start();
+    public class StreamBot {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+            OpenDingTalkStreamClientBuilder
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/im/bot/messages/get", botMessage -> {
+                    // 在此处理机器人消息。
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -90,21 +110,25 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
     详情参见互动卡片-事件回调。
 
     ```java
-    public static void main(String[] args) throws Exception {
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
+
+    public class StreamCard {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
             OpenDingTalkStreamClientBuilder
-                    .custom()
-                    .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                    //注册卡片回传监听器
-                    .registerCallbackListener("/v1.0/card/instances/callback", callbackData -> {
-                        log.info("receive call back request, {}", callbackData);
-                        //your code is here
-
-                        //开发者根据自身业务需求，变更卡片内容，返回response
-                        CardCallbackResponse resp = new CardCallbackResponse();
-                        return resp;
-
-                    })
-                    .build().start();
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/card/instances/callback", cardData -> {
+                    // 如需更新卡片，在此返回更新内容。
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -201,7 +225,7 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
   <Card title="Node.js SDK 及示例代码" icon="node-js" href="https://github.com/open-dingtalk/dingtalk-stream-sdk-nodejs" />
 </CardGroup>
 
-过程中有问题也可以通过[技术支持](https://open.dingtalk.com/document/services/ngliko){target="_blank"}提交反馈和问题交流。
+过程中有问题也可以通过<a href="https://open.dingtalk.com/document/services/ngliko" target="_blank" rel="noopener noreferrer">技术支持</a>提交反馈和问题交流。
 
 ### 错误码
 
@@ -209,7 +233,7 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
 
 | 错误码（errCode） | 错误信息（errMsg） | 说明 | 解决方案 |
 | --- | --- | --- | --- |
-| 20001 | 受调用量超量影响，当前我的消息服务已经暂停。请联系你所在的组织管理员并予以处理。接收消息中，新增 `errMsg` 字段，用于展示错误信息。 | 接收消息中无消息内容，无 `text` 和 `content` 字段内容。登录[开发者后台](https://open-dev.dingtalk.com/){target="_blank"}即可查看调用量。 | 需要升级钉钉专业版或购买增购包。 |
+| 20001 | 受调用量超量影响，当前我的消息服务已经暂停。请联系你所在的组织管理员并予以处理。接收消息中，新增 `errMsg` 字段，用于展示错误信息。 | 接收消息中无消息内容，无 `text` 和 `content` 字段内容。登录<a href="https://open-dev.dingtalk.com/" target="_blank" rel="noopener noreferrer">开发者后台</a>即可查看调用量。 | 需要升级钉钉专业版或购买增购包。 |
 
 ### 常见问题
 
@@ -254,7 +278,7 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    更多语言请参考 [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}。
+    更多语言请参考 <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>。
   </Step>
   <Step title="编写 HTTP 推送服务端代码">
     **接收事件消息**
@@ -352,7 +376,7 @@ description: "介绍通过 Stream、HTTP、SyncHTTP 三种推送模式开发钉�
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    更多语言请参考 [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}。
+    更多语言请参考 <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>。
   </Step>
   <Step title="编写 SyncHTTP 推送服务端代码">
     **接收事件消息**

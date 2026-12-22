@@ -9,51 +9,64 @@ Untuk membangunkan perkhidmatan push bagi langganan peristiwa, anda boleh memili
 
 <Tabs>
   <Tab title="Java">
+    <div id="stream-java" style={{ scrollMarginTop: "15rem" }} />
+    <Note>
+      Untuk menyambungkan aplikasi DingTalk versi antarabangsa ke persekitaran pengeluaran antarabangsa, panggil `.oversea()` selepas `.custom()` dan sebelum `.credential(...)`. SDK akan menghantar permintaan sambungan ke `https://api.dingtalk.io`. Tanpa panggilan ini, SDK menggunakan `https://api.dingtalk.com` secara lalai.
+    </Note>
+
     <Steps>
       <Step title="Prasyarat">
         - Persekitaran runtime dengan akses rangkaian awam.
         - JDK 1.8 atau lebih tinggi.
       </Step>
       <Step title="Pasang SDK">
-        Tambahkan kebergantungan pada fail `pom.xml` projek anda atau muat turun pakej JAR yang berkaitan. Anda boleh melihat dan memuat turun versi SDK terkini di [Maven Central](https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client){target="_blank"}.
+        Gunakan versi `app-stream-client` yang menyokong `.oversea()`. Contoh ini menggunakan versi beta <a href="https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client/1.3.14-beta.1" target="_blank" rel="noopener noreferrer">1.3.14-beta.1 di Maven Central</a>. Tambahkan kebergantungan berikut pada `pom.xml`.
 
         ```xml
         <dependency>
           <groupId>com.dingtalk.open</groupId>
           <artifactId>app-stream-client</artifactId>
-          <version>{sdk-version}</version>
+          <version>1.3.14-beta.1</version>
         </dependency>
         ```
       </Step>
       <Step title="Integrasi Bahagian Pelayan">
+        Tetapkan pemboleh ubah persekitaran `DINGTALK_CLIENT_ID` dan `DINGTALK_CLIENT_SECRET` kepada Client ID dan Client Secret aplikasi antarabangsa anda masing-masing. Jalankan setiap contoh secara berasingan.
+
         | Parameter | Penerangan |
         | --- | --- |
-        | `${clientId}` | Identiti unik bagi Aplikasi dalaman DingTalk atau Aplikasi perusahaan pihak ketiga. Untuk butiran, lihat [Client ID/Client Secret](/ms/open/dingstart/basic-concepts-beta). Client ID sepadan dengan AppKey/SuiteKey bagi aplikasi lama. |
-        | `${clientSecret}` | Rahsia panggilan bagi Aplikasi dalaman DingTalk atau Aplikasi perusahaan pihak ketiga. Untuk butiran, lihat [Client ID/Client Secret](/ms/open/dingstart/basic-concepts-beta). Client Secret sepadan dengan AppSecret/SuiteSecret bagi aplikasi lama. |
+        | `clientId` | Identiti unik bagi Aplikasi dalaman DingTalk atau Aplikasi perusahaan pihak ketiga. Untuk butiran, lihat [Client ID/Client Secret](/ms/open/dingstart/basic-concepts-beta). Client ID sepadan dengan AppKey/SuiteKey bagi aplikasi lama. |
+        | `clientSecret` | Rahsia panggilan bagi Aplikasi dalaman DingTalk atau Aplikasi perusahaan pihak ketiga. Untuk butiran, lihat [Client ID/Client Secret](/ms/open/dingstart/basic-concepts-beta). Client Secret sepadan dengan AppSecret/SuiteSecret bagi aplikasi lama. |
 
         ```java
-        public static void main(String[] args) {
-          OpenDingTalkStreamClientBuilder
-            .custom()
-            .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-            //Register the event listener
-            .registerAllEventListener(new GenericEventListener() {
-              public EventAckStatus onEvent(GenericOpenDingTalkEvent event) {
-                try {
-                  //Unique event ID
-                  String eventId = event.getEventId();
-                  //Event type
-                  String eventType = event.getEventType();
-                  //Event creation time
-                  Long bornTime = event.getEventBornTime();
-                  //Get the event body
-                  JSONObject bizData = event.getData();
-                  //Process the event
-                  process(bizData);
-                  //Consumed successfully
-                  return EventAckStatus.SUCCESS;
-                } catch (Exception e) {
+        import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+        import com.dingtalk.open.app.api.security.AuthClientCredential;
+        import com.dingtalk.open.app.stream.protocol.event.EventAckStatus;
+
+        public class StreamEvents {
+            public static void main(String[] args) throws Exception {
+                String clientId = System.getenv("DINGTALK_CLIENT_ID");
+                String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+                OpenDingTalkStreamClientBuilder
+                    .custom()
+                    .oversea()
+                    .credential(new AuthClientCredential(clientId, clientSecret))
+                    .registerAllEventListener(event -> {
+                        try {
+                            // Proses data daripada event.getData() sebelum mengesahkan penerimaan.
+                            System.out.println(event.getEventType());
+                            return EventAckStatus.SUCCESS;
+                        } catch (Exception e) {
+                            return EventAckStatus.LATER;
+                        }
+                    })
+                    .build().start();
+            }
+        }
         ```
+
+        Aktifkan mod Stream dan langgan satu peristiwa dalam aplikasi ujian. Jalankan `StreamEvents`, cetuskan peristiwa tersebut dan pastikan jenisnya dipaparkan pada konsol. Dalam persekitaran pengeluaran, kembalikan `SUCCESS` hanya selepas pemprosesan berjaya. Kembalikan `LATER` jika pemprosesan gagal dan perlu dicuba semula.
       </Step>
     </Steps>
 
@@ -64,18 +77,25 @@ Untuk membangunkan perkhidmatan push bagi langganan peristiwa, anda boleh memili
     **Callback Bot**
 
     ```java
-    public static void main(String[] args) throws Exception {
-      OpenDingTalkStreamClientBuilder
-        .custom()
-        .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-        //Register the Bot listener
-        .registerCallbackListener("${topic}", robotMessage -> {
-          log.info("receive robotMessage, {}", robotMessage);
-          //Process the Bot callback based on your business needs
-          return new JSONObject();
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
 
-        })
-        .build().start();
+    public class StreamBot {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+            OpenDingTalkStreamClientBuilder
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/im/bot/messages/get", botMessage -> {
+                    // Proses mesej Bot di sini.
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -90,21 +110,25 @@ Untuk membangunkan perkhidmatan push bagi langganan peristiwa, anda boleh memili
     Untuk butiran, lihat Kad interaktif - Panggilan balik peristiwa.
 
     ```java
-    public static void main(String[] args) throws Exception {
+    import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+    import com.dingtalk.open.app.api.security.AuthClientCredential;
+    import java.util.Collections;
+
+    public class StreamCard {
+        public static void main(String[] args) throws Exception {
+            String clientId = System.getenv("DINGTALK_CLIENT_ID");
+            String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
             OpenDingTalkStreamClientBuilder
-                    .custom()
-                    .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                    //Register the Card callback listener
-                    .registerCallbackListener("/v1.0/card/instances/callback", callbackData -> {
-                        log.info("receive call back request, {}", callbackData);
-                        //your code is here
-
-                        //Change the card content and return a response based on your business needs
-                        CardCallbackResponse resp = new CardCallbackResponse();
-                        return resp;
-
-                    })
-                    .build().start();
+                .custom()
+                .oversea()
+                .credential(new AuthClientCredential(clientId, clientSecret))
+                .registerCallbackListener("/v1.0/card/instances/callback", cardData -> {
+                    // Jika perlu, kembalikan kemas kini kad di sini.
+                    return Collections.emptyMap();
+                })
+                .build().start();
+        }
     }
     ```
 
@@ -201,7 +225,7 @@ Untuk membangunkan perkhidmatan push bagi langganan peristiwa, anda boleh memili
   <Card title="SDK Node.js dan Kod Contoh" icon="node-js" href="https://github.com/open-dingtalk/dingtalk-stream-sdk-nodejs" />
 </CardGroup>
 
-Jika anda menghadapi sebarang isu semasa proses ini, anda boleh menghantar Maklum Balas dan berbincang melaluinya di [Sokongan Teknikal](https://open.dingtalk.com/document/services/ngliko){target="_blank"}.
+Jika anda menghadapi sebarang isu semasa proses ini, anda boleh menghantar Maklum Balas dan berbincang melaluinya di <a href="https://open.dingtalk.com/document/services/ngliko" target="_blank" rel="noopener noreferrer">Sokongan Teknikal</a>.
 
 ### Kod Ralat
 
@@ -209,7 +233,7 @@ Apabila menerima peristiwa yang mengembalikan Kod ralat berikut, selesaikannya m
 
 | Kod Ralat (errCode) | Mesej Ralat (errMsg) | Penerangan | Penyelesaian |
 | --- | --- | --- | --- |
-| 20001 | Terjejas oleh Kuota panggilan yang melebihi had, perkhidmatan Mesej anda kini digantung. Hubungi pentadbir Organisasi Anda untuk mengendalikan perkara ini. Medan `errMsg` ditambah pada Mesej yang diterima untuk memaparkan Mesej ralat. | Mesej yang diterima tidak mempunyai Kandungan dan tiada Medan `text` atau `content`. Log masuk ke [Konsol Pembangun](https://open-dev.dingtalk.com/){target="_blank"} untuk melihat Kuota panggilan. | Naik taraf kepada DingTalk Edisi Profesional atau beli pakej tambahan. |
+| 20001 | Terjejas oleh Kuota panggilan yang melebihi had, perkhidmatan Mesej anda kini digantung. Hubungi pentadbir Organisasi Anda untuk mengendalikan perkara ini. Medan `errMsg` ditambah pada Mesej yang diterima untuk memaparkan Mesej ralat. | Mesej yang diterima tidak mempunyai Kandungan dan tiada Medan `text` atau `content`. Log masuk ke <a href="https://open-dev.dingtalk.com/" target="_blank" rel="noopener noreferrer">Konsol Pembangun</a> untuk melihat Kuota panggilan. | Naik taraf kepada DingTalk Edisi Profesional atau beli pakej tambahan. |
 
 ### Soalan Lazim
 
@@ -254,7 +278,7 @@ Apabila menerima peristiwa yang mengembalikan Kod ralat berikut, selesaikannya m
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    Untuk lebih banyak bahasa, lihat [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}.
+    Untuk lebih banyak bahasa, lihat <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>.
   </Step>
   <Step title="Tulis Kod Pelayan Push HTTP">
     **Terima mesej peristiwa**
@@ -352,7 +376,7 @@ Pelayan push HTTP anda kini telah siap dibangunkan. Anda boleh mengikuti proses 
     import org.apache.commons.codec.binary.Base64;
     ```
 
-    Untuk lebih banyak bahasa, lihat [dingtalk-callback-Crypto](https://github.com/open-dingtalk/dingtalk-callback-Crypto){target="_blank"}.
+    Untuk lebih banyak bahasa, lihat <a href="https://github.com/open-dingtalk/dingtalk-callback-Crypto" target="_blank" rel="noopener noreferrer">dingtalk-callback-Crypto</a>.
   </Step>
   <Step title="Tulis Kod Pelayan Push SyncHTTP">
     **Terima mesej peristiwa**

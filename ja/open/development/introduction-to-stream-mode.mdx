@@ -55,37 +55,52 @@ DingTalk Open Platform がアプリにリクエストを送信するシナリオ
 
 ### **Java**
 
+<Note>
+  DingTalk 国際版アプリで海外の本番環境に接続するには、`.custom()` の後、`.credential(...)` の前に `.oversea()` を呼び出してください。SDK は `https://api.dingtalk.io` に接続リクエストを送信します。この呼び出しを省略すると、送信先は既定の `https://api.dingtalk.com` になります。
+
+  [Java のイベント購読サンプル](/ja/open/development/develop-stream-mode-push-server#stream-java)を参照してください。
+</Note>
+
 - #### **実行環境**
 
   JDK 1.8 以降。
 - #### **Java SDK のインストール**
 
-  プロジェクトの `pom.xml` ファイルに依存関係を追加するか、対応する JAR パッケージをダウンロードします。最新の SDK バージョンは[こちら](https://s01.oss.sonatype.org/?spm=ding_open_doc.document.0.0.27fc4169or3Sre#nexus-search;quick~dingtalk-stream)で確認・ダウンロードできます。
+  `.oversea()` に対応したバージョンの `app-stream-client` を使用してください。サンプルでは <a href="https://central.sonatype.com/artifact/com.dingtalk.open/app-stream-client/1.3.14-beta.1" target="_blank" rel="noopener noreferrer">Maven Central の 1.3.14-beta.1</a>（ベータ版）を使用します。次の依存関係を `pom.xml` に追加してください。
 
-  ```
+  ```xml
   <dependency>
     <groupId>com.dingtalk.open</groupId>
-    <artifactId>dingtalk-stream</artifactId>
-    <version>{sdk-version}</version>
+    <artifactId>app-stream-client</artifactId>
+    <version>1.3.14-beta.1</version>
   </dependency>
   ```
 - #### **サンプルコード**
 
+  国際版アプリの Client ID と Client Secret を、それぞれ環境変数 `DINGTALK_CLIENT_ID` と `DINGTALK_CLIENT_SECRET` に設定してください。各サンプルは個別に実行してください。
+
   **ボットコールバック**
 
-  ```
-  public static void main(String[] args) throws Exception {
-          OpenDingTalkStreamClientBuilder
-                  .custom()
-                  .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                  // ボットのリスナーを登録
-                  .registerCallbackListener("${topic}", robotMessage -> {
-                      log.info("receive robotMessage, {}", robotMessage);
-                      // ビジネスニーズに応じてボットコールバックを処理
-                      return new JSONObject();
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import java.util.Collections;
 
-                  })
-                  .build().start();
+  public class StreamBot {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+          OpenDingTalkStreamClientBuilder
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerCallbackListener("/v1.0/im/bot/messages/get", botMessage -> {
+                  // ここでボットのメッセージを処理します。
+                  return Collections.emptyMap();
+              })
+              .build().start();
+      }
   }
   ```
 
@@ -101,34 +116,31 @@ DingTalk Open Platform がアプリにリクエストを送信するシナリオ
 
   **イベントサブスクリプションのコールバック**
 
-  ```
-  public static void main(String[] args) {
-    OpenDingTalkStreamClientBuilder
-      .custom()
-      .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-      // イベントリスナーを登録
-      .registerAllEventListener(new GenericEventListener() {
-        public EventAckStatus onEvent(GenericOpenDingTalkEvent event) {
-          try {
-            // イベントの固定 ID
-            String eventId = event.getEventId();
-            // イベントタイプ
-            String eventType = event.getEventType();
-            // イベント作成時刻
-            Long bornTime = event.getEventBornTime();
-            // イベント本体を取得
-            JSONObject bizData = event.getData();
-            // イベントを処理
-            process(bizData);
-            // 消費成功
-            return EventAckStatus.SUCCESS;
-          } catch (Exception e) {
-            // 消費失敗
-            return EventAckStatus.LATER;
-          }
-        }
-      })
-      .build().start();
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import com.dingtalk.open.app.stream.protocol.event.EventAckStatus;
+
+  public class StreamEvents {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
+          OpenDingTalkStreamClientBuilder
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerAllEventListener(event -> {
+                  try {
+                      // 受信を確認する前に event.getData() のデータを処理します。
+                      System.out.println(event.getEventType());
+                      return EventAckStatus.SUCCESS;
+                  } catch (Exception e) {
+                      return EventAckStatus.LATER;
+                  }
+              })
+              .build().start();
+      }
   }
   ```
 
@@ -143,22 +155,26 @@ DingTalk Open Platform がアプリにリクエストを送信するシナリオ
 
   **カードコールバック**
 
-  ```
-  public static void main(String[] args) throws Exception {
+  ```java
+  import com.dingtalk.open.app.api.OpenDingTalkStreamClientBuilder;
+  import com.dingtalk.open.app.api.security.AuthClientCredential;
+  import java.util.Collections;
+
+  public class StreamCard {
+      public static void main(String[] args) throws Exception {
+          String clientId = System.getenv("DINGTALK_CLIENT_ID");
+          String clientSecret = System.getenv("DINGTALK_CLIENT_SECRET");
+
           OpenDingTalkStreamClientBuilder
-                  .custom()
-                  .credential(new AuthClientCredential("${clientId}", "${clientSecret}"))
-                  // カードコールバックのリスナーを登録
-                  .registerCallbackListener("/v1.0/card/instances/callback", callbackData -> {
-                      log.info("receive call back request, {}", callbackData);
-                      // your code is here
-
-                      // ビジネスニーズに応じてカードコンテンツを更新し、レスポンスを返す
-                      CardCallbackResponse resp = new CardCallbackResponse();
-                      return resp;
-
-                  })
-                  .build().start();
+              .custom()
+              .oversea()
+              .credential(new AuthClientCredential(clientId, clientSecret))
+              .registerCallbackListener("/v1.0/card/instances/callback", cardData -> {
+                  // カードを更新する場合は、ここで更新内容を返します。
+                  return Collections.emptyMap();
+              })
+              .build().start();
+      }
   }
   ```
 
